@@ -1,0 +1,14 @@
+import { calcFrete, calcRepasse, calcComissaoApp, calcCaixaEsperado, calcFechamento, parseOrderText, seedStore, novoPedido } from "./js/core.js";
+import { MENU } from "./js/menu.js";
+import assert from "node:assert";
+assert.equal(MENU.length, 89, "cardápio deve ter 89 itens");
+assert.equal(calcFrete({ distanciaKm: 4 }), 11);
+assert.equal(calcRepasse(11, { tipoRepasse: "fixo", valorRepasse: 7 }), 7);
+assert.equal(calcComissaoApp(100, 11, { appTipoCobranca: "percent_pedido", appValorCobranca: 0.1 }), 0.1);
+assert.equal(calcCaixaEsperado({ fundo: 100, vendasDinheiro: 32.9, sangrias: 30 }), 102.9);
+assert.deepEqual(calcFechamento(70, 69), { esperado: 70, contado: 69, diferenca: -1, status: "falta" });
+const p = parseOrderText("Cliente: Maria\n(48) 99999-1234\nRua Teste, 123\n2x DOG DUPLO BACON", MENU);
+assert.equal(p.itens.length, 1); assert.equal(p.itens[0].qtd, 2);
+assert.equal(seedStore().mesas.length, 12);
+assert.equal(novoPedido({ itens: [{ preco: 28, qtd: 2 }] }).valorPedido, 56);
+console.log("OK — todos os testes passaram (menu 89 itens, frete, repasse, caixa, parser, seed).");

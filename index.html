@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PDV Bacon Delivery — Multiloja</title>
+<style>
+*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;margin:0;background:#f8fafc;color:#1f2937}
+header{background:#111827;color:#fff;padding:14px 18px;display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+header h1{margin:0;font-size:1.2rem}header select{padding:8px;border-radius:8px}
+.badge{background:#f59e0b;color:#111;padding:4px 10px;border-radius:20px;font-size:.8rem;font-weight:bold}
+.badge.ok{background:#22c55e;color:#fff}
+nav{display:flex;gap:6px;flex-wrap:wrap;background:#fff;padding:10px;border-bottom:1px solid #e5e7eb;position:sticky;top:0;z-index:5}
+nav button{padding:10px 12px;border:1px solid #ddd;background:#f8fafc;border-radius:10px;cursor:pointer}
+nav button.ativo{background:#e11d48;color:#fff;border-color:#e11d48}
+main{max-width:1100px;margin:0 auto;padding:16px}
+section{display:none}section.ativo{display:block}
+.card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:14px;margin:12px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.prod{border:1px solid #eee;border-radius:10px;padding:10px;background:#fff}
+.prod img{width:100%;height:110px;object-fit:cover;border-radius:8px;background:#eee}
+button{padding:9px 12px;border:0;border-radius:8px;cursor:pointer;font-weight:bold}
+.verde{background:#16a34a;color:#fff}.azul{background:#2563eb;color:#fff}.rosa{background:#e11d48;color:#fff}.cinza{background:#e5e7eb}.amarelo{background:#f59e0b}
+input,select,textarea{padding:9px;margin:5px 0;border:1px solid #ccc;border-radius:8px;width:100%}
+label{font-size:.85rem;font-weight:bold}
+.mesa{border:2px solid #ddd;border-radius:10px;padding:14px;text-align:center;cursor:pointer;background:#fff}
+.mesa.ocupada{border-color:#e11d48;background:#fff1f2}
+table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #eee;padding:8px;text-align:left}
+@media print{nav,header,.noprint{display:none!important}body{background:#fff}}
+</style>
+</head>
+<body>
+<header>
+<h1>PDV — <span id="lojaNome">Bacon Delivery</span></h1>
+<select id="selLoja" onchange="trocarLoja(this.value)"></select>
+<span id="modo" class="badge">DEMO — Firebase não configurado</span>
+<span id="linkLoja"></span>
+</header>
+<nav id="tabs">
+<button data-t="pdv" class="ativo" onclick="aba('pdv')">PDV</button>
+<button data-t="mesas" onclick="aba('mesas')">Mesas / Garçom</button>
+<button data-t="cozinha" onclick="aba('cozinha')">Cozinha</button>
+<button data-t="caixa" onclick="aba('caixa')">Caixa / Loja</button>
+<button data-t="garcons" onclick="aba('garcons')">Garçons e comissões</button>
+<button data-t="integrador" onclick="aba('integrador')">Integrador VaptVupt</button>
+<button data-t="master" onclick="aba('master')">Admin Master</button>
+<button data-t="loja" onclick="aba('loja')">Admin da Loja</button>
+</nav>
+<main>
+<div id="setup" class="card" style="background:#fef3c7;border-color:#f59e0b"><b>Modo DEMO.</b> O Firebase ainda não foi configurado (firebase-config.js com placeholders). Os dados ficam só neste navegador. Para sincronizar caixa, cozinha e entregador em tempo real, siga o <b>README-DEPLOY.md</b>: crie o projeto Firebase, ative o Firestore, preencha firebase-config.js e faça o deploy no Vercel. <a href="cardapio.html">Cardápio digital público</a> • <a href="entregador.html">App do entregador</a></div>
+
+<section id="s-pdv" class="ativo">
+<div class="card noprint">
+<label>Tipo de atendimento</label>
+<select id="tipo"><option value="balcao">Balcão — caixa atende sozinho</option><option value="mesa">Mesa — garçom</option><option value="delivery">Delivery</option></select>
+<label>Mesa (se for mesa)</label><input id="mesaNum" type="number" min="1" max="12" placeholder="Ex.: 4">
+<label>Garçom (se for mesa)</label><select id="garcomSel"></select>
+<label>Cliente</label><input id="cliNome" placeholder="Nome do cliente">
+<input id="cliTel" placeholder="Telefone">
+<textarea id="cliEnd" placeholder="Endereço (delivery)"></textarea>
+<input id="cliObs" placeholder="Observações">
+</div>
+<div class="card"><label>Buscar no cardápio</label><input id="busca" placeholder="Ex.: bacon, dog, batata..." oninput="renderMenu()"><div id="menu" class="grid"></div></div>
+<div class="card"><h2>Carrinho</h2><div id="carrinho"></div><p id="total"></p>
+<button class="rosa" onclick="criarPedido()">Enviar pedido</button>
+<button class="cinza" onclick="imprimir('carrinho')">Imprimir comanda (caixa)</button></div>
+<h2>Pedidos</h2><div id="pedidos"></div>
+</section>
+
+<section id="s-mesas"><div class="card"><h2>Mesas — 12 mesas</h2><p>Clique numa mesa para abrir o pedido no PDV. O garçom é escolhido no pedido e a comissão aparece na aba Garçons.</p><div id="mesas" class="grid"></div></div></section>
+
+<section id="s-cozinha"><div class="card"><h2>Cozinha — sem preços, itens grandes</h2><div id="cozinha"></div></div></section>
+
+<section id="s-caixa">
+<div class="card"><h2>Caixa</h2><div id="caixaInfo"></div>
+<div id="caixaAberto" style="display:none">
+<label>Tipo</label><select id="movTipo"><option value="sangria">Sangria</option><option value="suprimento">Suprimento</option><option value="despesa">Despesa</option></select>
+<label>Valor (R$)</label><input id="movValor" type="number" step="0.01">
+<label>Motivo</label><input id="movMotivo" placeholder="Ex.: troco, pagamento fornecedor">
+<button class="amarelo" onclick="lancarMovimento()">Lançar</button>
+<h3>Fechamento</h3><label>Valor contado na gaveta (R$)</label><input id="contado" type="number" step="0.01">
+<button class="verde" onclick="fecharCaixa()">Fechar caixa</button>
+</div>
+<div id="caixaFechado"><label>Fundo de troco inicial (R$)</label><input id="fundo" type="number" step="0.01" value="100"><button class="verde" onclick="abrirCaixa()">Abrir caixa</button></div>
+<h3>Movimentações</h3><div id="movs"></div><h3>Histórico de fechamentos</h3><div id="histCaixa"></div>
+</div></section>
+
+<section id="s-garcons"><div class="card"><h2>Garçons e comissões</h2><div id="garcons"></div>
+<label>Nome do garçom</label><input id="novoGarcomNome" placeholder="Ex.: Carlos">
+<label>Comissão (%)</label><input id="novoGarcomPct" type="number" value="10">
+<button class="azul" onclick="addGarcom()">Cadastrar garçom</button></div></section>
+
+<section id="s-integrador">
+<div class="card"><h2>Integrador VaptVupt</h2>
+<p>Origens: WhatsApp, WhatsDelivery, Anota Aí, iFood e manual. Pedidos de outras plataformas entram aqui, voltam ao PDV aguardando finalização e vão para o motoboy.</p>
+<label>Colar texto do pedido (WhatsApp / WhatsDelivery / Anota Aí)</label>
+<textarea id="textoPedido" rows="5" placeholder="Cole aqui a mensagem do cliente ou do cardápio digital..."></textarea>
+<button class="azul" onclick="importarTexto()">Importar pedido (leitura automática)</button>
+<div id="importado"></div>
+<hr><button class="cinza" onclick="sincronizarIfood()">Sincronizar iFood agora (/api/ifood-polling)</button><span id="ifoodStatus"></span>
+<p><small>Sem credenciais do iFood no Vercel, a função responde que não está configurada — o PDV não quebra. Veja README-DEPLOY.md.</small></p>
+</div></section>
+
+<section id="s-master">
+<div class="card"><h2>Admin Master — criar lojas e módulos</h2>
+<label>Nome da loja</label><input id="novaLojaNome" placeholder="Ex.: Hamburgueria Modelo">
+<label>Slug / link — /loja/slug e cardapio.html?loja=slug</label><input id="novaLojaSlug" placeholder="Ex.: hamburgueria-modelo">
+<button class="verde" onclick="criarLoja()">Criar loja</button>
+<div id="lojasMaster"></div></div>
+<div class="card"><h2>Integração VaptVupt (por loja)</h2><p>Campos configuráveis no Admin Master. Credenciais (IFOOD_CLIENT_ID, IFOOD_CLIENT_SECRET, GEMINI_API_KEY, FIREBASE_SERVICE_ACCOUNT) vão nas variáveis de ambiente do Vercel — nunca no código.</p>
+<label>ID da loja no VaptVupt</label><input id="intVaptId" placeholder="ID da loja no VaptVupt">
+<label>iFood Merchant ID</label><input id="intIfood" placeholder="UUID da loja no iFood">
+<label>Modelo de frete</label><select id="intFrete"><option value="por_km">Por km</option><option value="faixas_km">Por faixas de km</option></select>
+<label>Taxa base / saída (R$)</label><input id="intTaxaBase" type="number" step="0.01" value="5">
+<label>Valor por km (R$)</label><input id="intValorKm" type="number" step="0.01" value="1.50">
+<label>Repasse ao entregador</label><select id="intRepasse"><option value="integral">Integral</option><option value="fixo">Fixo</option><option value="porcentagem">Porcentagem</option></select>
+<label>Valor do repasse (R$ ou %)</label><input id="intValorRepasse" type="number" step="0.01" value="7">
+<button class="azul" onclick="salvarIntegracao()">Salvar integração da loja atual</button></div>
+</section>
+
+<section id="s-loja">
+<div class="card"><h2>Admin da Loja</h2>
+<label><input type="checkbox" id="exigeAprov" style="width:auto"> Exigir aprovação no caixa antes de ir para a cozinha</label>
+<p>Desligado: o pedido imprime direto no caixa e na cozinha.</p>
+<button class="verde" onclick="salvarLojaAdmin()">Salvar</button>
+<p>Cardápio digital público: <a id="linkCardapio" href="cardapio.html" target="_blank">abrir</a><br>
+App do entregador: <a id="linkEntregador" href="entregador.html" target="_blank">abrir</a></p></div>
+</section>
+</main>
+
+<script type="module">
+import { MENU, BRL, CATEGORIAS } from "./js/menu.js";
+import { calcFrete, calcRepasse, calcComissaoApp, calcCaixaEsperado, calcFechamento, parseOrderText, seedStore, novoPedido } from "./js/core.js";
+import { loadDemo, saveDemo } from "./js/demo.js";
+import { firebaseConfig, isFirebaseConfigured } from "./firebase-config.js";
+const FIREBASE = isFirebaseConfigured();
+let fb = null;
+if (FIREBASE) {
+  const { initializeApp } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
+  const firestore = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
+  const app = initializeApp(firebaseConfig);
+  fb = { app, ...firestore, db: firestore.getFirestore(app) };
+}
+const modoEl = document.getElementById("modo");
+if (FIREBASE) { modoEl.textContent = "FIREBASE — sincronização em tempo real"; modoEl.classList.add("ok"); document.getElementById("setup").style.display = "none"; }
+let db = loadDemo();
+let loja = db.lojas[0];
+let carrinho = new Map();
+let caixaAberto = null;
+function salvar() { if (!FIREBASE) saveDemo(db); renderAll(); }
+window.aba = t => {
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("ativo", b.dataset.t === t));
+  document.querySelectorAll("main section").forEach(s => s.classList.remove("ativo"));
+  document.getElementById("s-" + t).classList.add("ativo");
+};
+window.trocarLoja = slug => { loja = db.lojas.find(l => l.slug === slug) || db.lojas[0]; carrinho.clear(); renderAll(); };
+function renderLojaSel() {
+  const sel = document.getElementById("selLoja");
+  sel.innerHTML = db.lojas.map(l => `<option value="${l.slug}" ${l.id === loja.id ? "selected" : ""}>${l.nome}</option>`).join("");
+  document.getElementById("lojaNome").textContent = loja.nome;
+  document.getElementById("linkLoja").textContent = `Link: /loja/${loja.slug}`;
+  document.getElementById("linkCardapio").href = `cardapio.html?loja=${loja.slug}`;
+  document.getElementById("linkEntregador").href = `entregador.html?loja=${loja.slug}`;
+  document.getElementById("garcomSel").innerHTML = (loja.garcons || []).map(g => `<option value="${g.id}">${g.nome} — ${g.comissaoPct}%</option>`).join("");
+  document.getElementById("exigeAprov").checked = !!loja.exigeAprovacaoCaixa;
+}
+window.renderMenu = () => {
+  const q = (document.getElementById("busca").value || "").toLowerCase();
+  const el = document.getElementById("menu"); el.innerHTML = "";
+  for (const p of MENU.filter(x => !q || (x.nome + x.desc).toLowerCase().includes(q))) {
+    const d = document.createElement("div"); d.className = "prod";
+    d.innerHTML = `<img src="${p.img}" alt=""><b>${p.nome}</b><p style="font-size:.85rem;color:#555">${p.desc}</p><p>${BRL(p.preco)}</p><button class="rosa" onclick="addItem('${p.id}')">Adicionar</button>`;
+    el.appendChild(d);
+  }
+};
+window.addItem = id => { carrinho.set(id, (carrinho.get(id) || 0) + 1); renderCarrinho(); };
+function renderCarrinho() {
+  let total = 0; let html = "";
+  for (const [id, q] of carrinho) { const p = MENU.find(x => x.id === id); total += p.preco * q; html += `<div>${q}x ${p.nome} — ${BRL(p.preco * q)} <button onclick="remItem('${id}')">remover</button></div>`; }
+  document.getElementById("carrinho").innerHTML = html || "Carrinho vazio";
+  document.getElementById("total").textContent = "Total: " + BRL(total);
+}
+window.remItem = id => { const q = carrinho.get(id) - 1; if (q <= 0) carrinho.delete(id); else carrinho.set(id, q); renderCarrinho(); };
+window.criarPedido = async () => {
+  if (!carrinho.size) return alert("Carrinho vazio.");
+  const tipo = document.getElementById("tipo").value;
+  const itens = [...carrinho].map(([id, qtd]) => { const p = MENU.find(x => x.id === id); return { id, nome: p.nome, preco: p.preco, qtd }; });
+  const pedido = novoPedido({ origem: tipo === "delivery" ? "delivery" : tipo === "mesa" ? "mesa" : "balcao", lojaId: loja.id, itens, cliente: document.getElementById("cliNome").value, clienteTelefone: document.getElementById("cliTel").value, endereco: document.getElementById("cliEnd").value, mesa: tipo === "mesa" ? Number(document.getElementById("mesaNum").value) || null : null, garcomId: tipo === "mesa" ? document.getElementById("garcomSel").value : null, distanciaKm: tipo === "delivery" ? 4 : 0, taxa: tipo === "delivery" ? calcFrete({ modeloFrete: loja.modeloFrete, taxaBase: loja.taxaBase, valorKm: loja.valorKm, distanciaKm: 4 }) : 0 });
+  pedido.observacao = document.getElementById("cliObs").value;
+  pedido.valorMotoboy = calcRepasse(pedido.taxa, loja);
+  pedido.comissaoApp = calcComissaoApp(pedido.valorPedido, pedido.taxa, loja);
+  pedido.status = loja.exigeAprovacaoCaixa ? "aguardando_aprovacao" : "na_cozinha";
+  if (FIREBASE) { const { collection, addDoc } = fb; await addDoc(collection(fb.db, "pedidos"), pedido); }
+  else { db.pedidos.push(pedido); salvar(); }
+  carrinho.clear(); renderCarrinho(); alert(`Pedido criado (${pedido.status}). Código de confirmação: ${pedido.codigoConfirmacao}`);
+};
+function acaoPedido(id, status) {
+  const p = db.pedidos.find(x => x.id === id); if (!p) return;
+  p.status = status; salvar();
+}
+window.aprovar = id => acaoPedido(id, "na_cozinha");
+window.pronto = id => acaoPedido(id, "pronto");
+window.despachar = id => acaoPedido(id, "disponivel");
+window.finalizarPedido = id => acaoPedido(id, "entregue");
+window.cancelarPedido = id => acaoPedido(id, "cancelado");
+window.imprimir = () => window.print();
+function renderPedidos() {
+  const lista = db.pedidos.filter(p => p.lojaId === loja.id).slice().reverse();
+  document.getElementById("pedidos").innerHTML = lista.length ? lista.map(p => `<div class="card"><b>#${p.id.slice(-6)} — ${p.origem} ${p.mesa ? "Mesa " + p.mesa : ""}</b> — ${p.status}<br>${p.cliente || ""} ${p.clienteTelefone || ""}<br>${p.itens.map(i => `${i.qtd}x ${i.nome}`).join(", ")}<br>Total ${BRL(p.valorPedido)} • Taxa ${BRL(p.taxa)} • Moto ${BRL(p.valorMotoboy)} • Código ${p.codigoConfirmacao}<br>
+  ${p.status === "aguardando_aprovacao" ? `<button class="verde" onclick="aprovar('${p.id}')">Aprovar (caixa)</button> ` : ""}
+  ${p.status === "na_cozinha" ? `<button class="azul" onclick="pronto('${p.id}')">Pronto</button> ` : ""}
+  ${p.status === "pronto" ? `<button class="azul" onclick="despachar('${p.id}')">Despachar p/ entregador</button> <button class="verde" onclick="finalizarPedido('${p.id}')">Finalizar</button> ` : ""}
+  ${p.status === "disponivel" ? `<button class="verde" onclick="finalizarPedido('${p.id}')">Finalizar</button> ` : ""}
+  <button class="cinza" onclick="cancelarPedido('${p.id}')">Cancelar</button></div>`).join("") : "<p>Nenhum pedido ainda.</p>";
+  document.getElementById("cozinha").innerHTML = db.pedidos.filter(p => p.lojaId === loja.id && p.status === "na_cozinha").map(p => `<div class="card" style="font-size:1.2rem"><b>#${p.id.slice(-6)} ${p.mesa ? "— Mesa " + p.mesa : ""} — ${p.origem}</b><br>${p.itens.map(i => `<div>${i.qtd}x <b>${i.nome}</b></div>`).join("")}<p style="color:#b91c1c">${p.observacao || ""}</p><button class="verde" onclick="pronto('${p.id}')">Pronto</button></div>`).join("") || "<p>Nenhum pedido na cozinha.</p>";
+  document.getElementById("mesas").innerHTML = (loja.mesas || []).map(m => { const ocup = db.pedidos.some(p => p.mesa === m.numero && ["aguardando_aprovacao", "na_cozinha", "pronto"].includes(p.status)); return `<div class="mesa ${ocup ? "ocupada" : ""}" onclick="document.getElementById('mesaNum').value=${m.numero};document.getElementById('tipo').value='mesa';aba('pdv')">Mesa ${m.numero}<br>${ocup ? "Ocupada" : "Livre"}</div>`; }).join("");
+}
+function renderCaixa() {
+  const aberto = db.caixas.find(c => c.lojaId === loja.id && !c.fechadoEm);
+  caixaAberto = aberto || null;
+  document.getElementById("caixaAberto").style.display = aberto ? "block" : "none";
+  document.getElementById("caixaFechado").style.display = aberto ? "none" : "block";
+  const movs = db.movimentos.filter(m => m.lojaId === loja.id && (!aberto || m.caixaId === aberto.id));
+  const vendasDinheiro = db.pedidos.filter(p => p.lojaId === loja.id && p.status === "entregue").reduce((s, p) => s + Number(p.valorPedido || 0), 0);
+  const sangrias = movs.filter(m => m.tipo === "sangria").reduce((s, m) => s + Number(m.valor), 0);
+  const suprimentos = movs.filter(m => m.tipo === "suprimento").reduce((s, m) => s + Number(m.valor), 0);
+  const despesas = movs.filter(m => m.tipo === "despesa").reduce((s, m) => s + Number(m.valor), 0);
+  const esperado = aberto ? calcCaixaEsperado({ fundo: aberto.fundo, vendasDinheiro, suprimentos, sangrias, despesas }) : 0;
+  document.getElementById("caixaInfo").innerHTML = aberto ? `<p><b>Caixa aberto</b> — fundo ${BRL(aberto.fundo)} • vendas (entregues) ${BRL(vendasDinheiro)} • esperado na gaveta <b>${BRL(esperado)}</b></p>` : "<p>Caixa fechado. Abra com o fundo de troco.</p>";
+  document.getElementById("movs").innerHTML = movs.map(m => `<div>${m.tipo} — ${BRL(m.valor)} — ${m.motivo || ""}</div>`).join("") || "<p>Sem movimentações.</p>";
+  document.getElementById("histCaixa").innerHTML = db.caixas.filter(c => c.lojaId === loja.id && c.fechadoEm).map(c => `<div>Fundo ${BRL(c.fundo)} • esperado ${BRL(c.esperado)} • contado ${BRL(c.contado)} • diferença ${BRL(c.diferenca)} (${c.statusFechamento})</div>`).join("") || "<p>Sem fechamentos.</p>";
+  window._esperado = esperado;
+}
+window.abrirCaixa = () => { const fundo = Number(document.getElementById("fundo").value || 0); db.caixas.push({ id: "cx-" + Date.now(), lojaId: loja.id, fundo, abertoEm: new Date().toISOString() }); salvar(); };
+window.lancarMovimento = () => { if (!caixaAberto) return alert("Abra o caixa primeiro."); db.movimentos.push({ id: "mv-" + Date.now(), lojaId: loja.id, caixaId: caixaAberto.id, tipo: document.getElementById("movTipo").value, valor: Number(document.getElementById("movValor").value || 0), motivo: document.getElementById("movMotivo").value }); salvar(); };
+window.fecharCaixa = () => { if (!caixaAberto) return; const contado = Number(document.getElementById("contado").value || 0); const f = calcFechamento(window._esperado || 0, contado); Object.assign(caixaAberto, { fechadoEm: new Date().toISOString(), esperado: f.esperado, contado: f.contado, diferenca: f.diferenca, statusFechamento: f.status }); salvar(); alert(`Fechamento: esperado ${BRL(f.esperado)}, contado ${BRL(f.contado)}, diferença ${BRL(f.diferenca)} (${f.status}).`); };
+function renderGarcons() {
+  const hoje = db.pedidos.filter(p => p.lojaId === loja.id && p.status === "entregue");
+  document.getElementById("garcons").innerHTML = (loja.garcons || []).map(g => { const vendas = hoje.filter(p => p.garcomId === g.id).reduce((s, p) => s + Number(p.valorPedido || 0), 0); const comissao = vendas * Number(g.comissaoPct || 0) / 100; return `<div class="card">${g.nome} — ${g.comissaoPct}% • vendas finalizadas ${BRL(vendas)} • comissão ${BRL(comissao)}</div>`; }).join("");
+}
+window.addGarcom = () => { const nome = document.getElementById("novoGarcomNome").value.trim(); if (!nome) return alert("Informe o nome."); loja.garcons.push({ id: "g" + Date.now(), nome, comissaoPct: Number(document.getElementById("novoGarcomPct").value || 0) }); salvar(); };
+window.importarTexto = () => {
+  const texto = document.getElementById("textoPedido").value;
+  const r = parseOrderText(texto, MENU);
+  document.getElementById("importado").innerHTML = `<div class="card"><b>Pedido lido:</b> ${r.cliente || "(sem nome)"} ${r.clienteTelefone} — ${r.endereco}<br>${r.itens.map(i => `${i.qtd}x ${i.nome}`).join(", ") || "Nenhum item reconhecido no cardápio."}<br><button class="verde" onclick="criarPedidoImportado()">Criar pedido no PDV</button></div>`;
+  window._importado = r;
+};
+window.criarPedidoImportado = () => { const r = window._importado; if (!r?.itens?.length) return alert("Nenhum item reconhecido."); const p = novoPedido({ origem: "whatsdelivery", lojaId: loja.id, itens: r.itens, cliente: r.cliente, clienteTelefone: r.clienteTelefone, endereco: r.endereco }); p.status = "aguardando_aprovacao"; db.pedidos.push(p); salvar(); alert("Pedido importado e aguardando aprovação no caixa."); };
+window.sincronizarIfood = async () => { document.getElementById("ifoodStatus").textContent = "Consultando..."; try { const res = await fetch(`/api/ifood-polling?loja=${loja.id}`); const j = await res.json(); document.getElementById("ifoodStatus").textContent = j.ok ? `OK — ${j.eventos || 0} eventos` : `Aviso: ${j.erro || "não configurado"}`; } catch (e) { document.getElementById("ifoodStatus").textContent = "Erro: " + e.message; } };
+window.criarLoja = () => {
+  const nome = document.getElementById("novaLojaNome").value.trim(); const slug = (document.getElementById("novaLojaSlug").value.trim() || nome.toLowerCase().replace(/\s+/g, "-")).replace(/[^a-z0-9-]/g, "");
+  if (!nome || !slug) return alert("Informe nome e slug.");
+  const base = seedStore(); base.id = slug; base.slug = slug; base.nome = nome; db.lojas.push(base); salvar(); alert(`Loja criada: /loja/${slug} — cardapio.html?loja=${slug}`);
+};
+function renderMaster() {
+  document.getElementById("lojasMaster").innerHTML = db.lojas.map(l => `<div class="card"><b>${l.nome}</b> — /loja/${l.slug}<br>Módulos: ${Object.entries(l.modulos || {}).map(([k, v]) => `<label style="display:inline-block;margin-right:10px"><input type="checkbox" style="width:auto" ${v ? "checked" : ""} onchange="toggleModulo('${l.id}','${k}',this.checked)"> ${k}</label>`).join("")}<br>Taxa do app acumulada: ${BRL(l.appSaldoAcumulado || 0)}</div>`).join("");
+  document.getElementById("intVaptId").value = loja.vaptvuptLojaId || "";
+  document.getElementById("intIfood").value = loja.ifoodMerchantId || "";
+  document.getElementById("intFrete").value = loja.modeloFrete || "por_km";
+  document.getElementById("intTaxaBase").value = loja.taxaBase ?? 5;
+  document.getElementById("intValorKm").value = loja.valorKm ?? 1.5;
+  document.getElementById("intRepasse").value = loja.tipoRepasse || "integral";
+  document.getElementById("intValorRepasse").value = loja.valorRepasse ?? 7;
+}
+window.toggleModulo = (lojaId, mod, on) => { const l = db.lojas.find(x => x.id === lojaId); l.modulos[mod] = on; salvar(); };
+window.salvarIntegracao = () => { loja.vaptvuptLojaId = document.getElementById("intVaptId").value; loja.ifoodMerchantId = document.getElementById("intIfood").value; loja.modeloFrete = document.getElementById("intFrete").value; loja.taxaBase = Number(document.getElementById("intTaxaBase").value); loja.valorKm = Number(document.getElementById("intValorKm").value); loja.tipoRepasse = document.getElementById("intRepasse").value; loja.valorRepasse = Number(document.getElementById("intValorRepasse").value); salvar(); alert("Integração salva para a loja atual."); };
+window.salvarLojaAdmin = () => { loja.exigeAprovacaoCaixa = document.getElementById("exigeAprov").checked; salvar(); alert("Configuração da loja salva."); };
+function renderAll() { renderLojaSel(); renderMenu(); renderCarrinho(); renderPedidos(); renderCaixa(); renderGarcons(); renderMaster(); }
+if (FIREBASE) {
+  // Sincronização em tempo real: caixa, cozinha e entregador veem os mesmos pedidos.
+  fb.onSnapshot(fb.collection(fb.db, "pedidos"), snap => { db.pedidos = snap.docs.map(d => ({ id: d.id, ...d.data() })); renderPedidos(); renderCaixa(); });
+  fb.onSnapshot(fb.collection(fb.db, "lojas"), snap => { if (snap.docs.length) { db.lojas = snap.docs.map(d => ({ id: d.id, ...d.data() })); loja = db.lojas.find(l => l.id === loja.id) || db.lojas[0]; renderLojaSel(); renderMaster(); } });
+}
+renderAll();
+// Atualização em tempo real no modo DEMO (mesmo navegador, várias abas)
+window.addEventListener("storage", () => { db = loadDemo(); loja = db.lojas.find(l => l.id === loja.id) || db.lojas[0]; renderAll(); });
+setInterval(() => { if (!FIREBASE) { db = loadDemo(); renderPedidos(); renderCaixa(); } }, 5000);
+</script>
+</body>
+</html>

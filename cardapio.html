@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bacon Delivery — Cardápio Digital</title>
+<style>
+*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;margin:0;background:#fff7ed;color:#1f2937}
+header{background:#e11d48;color:#fff;padding:18px;text-align:center}
+header img{width:90px;height:68px;object-fit:cover;border-radius:12px;background:#fff}
+main{max-width:900px;margin:0 auto;padding:16px}
+.cat{font-size:1.3rem;margin:28px 0 10px;color:#991b1b;border-bottom:2px solid #fecaca;padding-bottom:6px}
+.item{display:flex;gap:12px;background:#fff;border:1px solid #fde68a;border-radius:12px;padding:12px;margin-bottom:10px}
+.item img{width:96px;height:72px;object-fit:cover;border-radius:10px;background:#eee}
+.item h3{margin:0 0 4px;font-size:1rem}.item p{margin:0;color:#555;font-size:.9rem}
+.preco{font-weight:bold;color:#15803d;white-space:nowrap}
+.qtd{display:flex;gap:8px;align-items:center;margin-top:8px}
+.qtd button{width:32px;height:32px;border-radius:8px;border:1px solid #ccc;background:#fff;font-size:1.1rem;cursor:pointer}
+#cart{position:sticky;bottom:0;background:#111827;color:#fff;padding:14px;border-radius:14px 14px 0 0}
+#cart button{background:#e11d48;color:#fff;border:0;padding:12px 18px;border-radius:10px;font-size:1rem;cursor:pointer;width:100%;margin-top:8px}
+input,textarea{width:100%;padding:10px;margin:6px 0;border:1px solid #ccc;border-radius:8px}
+.notice{background:#fef3c7;border:1px solid #f59e0b;padding:10px;border-radius:10px;margin:12px 0}
+</style>
+</head>
+<body>
+<header><img src="assets/logo.svg" alt="Bacon Delivery"><h1 id="lojaNome">Bacon Delivery</h1><p>Cardápio digital — delivery</p></header>
+<main>
+<div id="aviso" class="notice">Modo DEMO: o Firebase ainda não foi configurado. Seu pedido fica salvo neste navegador para teste. Veja o README-DEPLOY.md para ligar a sincronização.</div>
+<div id="menu"></div>
+<h2>Seus dados para entrega</h2>
+<input id="cliente" placeholder="Seu nome">
+<input id="telefone" placeholder="Telefone / WhatsApp">
+<textarea id="endereco" placeholder="Endereço completo para entrega"></textarea>
+<input id="obs" placeholder="Observações (opcional)">
+<div id="cart"><div id="resumo">Carrinho vazio</div><button onclick="finalizar()">Enviar pedido</button></div>
+<p><a href="index.html">Voltar ao PDV</a> • Preços conferidos em https://whatsmenu.com.br/bacondelivery</p>
+</main>
+<script type="module">
+import { MENU, BRL, CATEGORIAS } from "./js/menu.js";
+import { loadDemo, saveDemo, demoLoja } from "./js/demo.js";
+import { novoPedido, calcFrete, calcRepasse, calcComissaoApp } from "./js/core.js";
+import { firebaseConfig, isFirebaseConfigured } from "./firebase-config.js";
+const params = new URLSearchParams(location.search);
+const loja = demoLoja(params.get("loja") || "bacondelivery");
+document.getElementById("lojaNome").textContent = loja.nome;
+if (isFirebaseConfigured()) document.getElementById("aviso").style.display = "none";
+const carrinho = new Map();
+const menuEl = document.getElementById("menu");
+for (const cat of CATEGORIAS) {
+  const h = document.createElement("h2"); h.className = "cat"; h.textContent = cat; menuEl.appendChild(h);
+  for (const p of MENU.filter(x => x.cat === cat)) {
+    const d = document.createElement("div"); d.className = "item";
+    d.innerHTML = `<img src="${p.img}" alt=""><div style="flex:1"><h3>${p.nome}</h3><p>${p.desc}</p><div class="qtd"><button data-a="-" data-id="${p.id}">−</button><span id="q-${p.id}">0</span><button data-a="+" data-id="${p.id}">+</button></div></div><div class="preco">${BRL(p.preco)}</div>`;
+    menuEl.appendChild(d);
+  }
+}
+menuEl.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const id = b.dataset.id; const p = MENU.find(x => x.id === id);
+  const q = (carrinho.get(id) || 0) + (b.dataset.a === "+" ? 1 : -1);
+  if (q <= 0) carrinho.delete(id); else carrinho.set(id, q);
+  document.getElementById("q-" + id).textContent = Math.max(0, q);
+  renderCart();
+});
+function renderCart() {
+  let total = 0, n = 0;
+  for (const [id, q] of carrinho) { const p = MENU.find(x => x.id === id); total += p.preco * q; n += q; }
+  document.getElementById("resumo").textContent = n ? `${n} item(ns) — Subtotal ${BRL(total)} (frete calculado na loja)` : "Carrinho vazio";
+}
+window.finalizar = async () => {
+  if (!carrinho.size) return alert("Escolha ao menos um item.");
+  const cliente = document.getElementById("cliente").value.trim();
+  const telefone = document.getElementById("telefone").value.trim();
+  const endereco = document.getElementById("endereco").value.trim();
+  if (!cliente || !telefone || !endereco) return alert("Preencha nome, telefone e endereço.");
+  const itens = [...carrinho].map(([id, qtd]) => { const p = MENU.find(x => x.id === id); return { id, nome: p.nome, preco: p.preco, qtd }; });
+  const taxa = calcFrete({ modeloFrete: loja.modeloFrete, taxaBase: loja.taxaBase, valorKm: loja.valorKm, distanciaKm: 4 });
+  const pedido = novoPedido({ origem: "cardapio", lojaId: loja.id, itens, cliente, clienteTelefone: telefone, endereco, distanciaKm: 4, taxa });
+  pedido.observacao = document.getElementById("obs").value.trim();
+  pedido.valorMotoboy = calcRepasse(taxa, loja);
+  pedido.comissaoApp = calcComissaoApp(pedido.valorPedido, taxa, loja);
+  pedido.status = loja.exigeAprovacaoCaixa ? "aguardando_aprovacao" : "na_cozinha";
+  if (isFirebaseConfigured()) {
+    const { initializeApp } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
+    const { getFirestore, collection, addDoc } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
+    const app = initializeApp(firebaseConfig); const db = getFirestore(app);
+    await addDoc(collection(db, "pedidos"), pedido);
+  } else {
+    const db = loadDemo(); db.pedidos.push(pedido); saveDemo(db);
+  }
+  alert(`Pedido enviado! Código de confirmação da entrega: ${pedido.codigoConfirmacao}. Guarde este código.`);
+  carrinho.clear(); renderCart();
+};
+renderCart();
+</script>
+</body>
+</html>

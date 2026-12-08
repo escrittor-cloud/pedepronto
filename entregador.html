@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Entregador — VaptVupt / PDV Bacon Delivery</title>
+<style>
+*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;margin:0;background:#0f172a;color:#e2e8f0}
+main{max-width:700px;margin:0 auto;padding:16px}
+h1{color:#38bdf8}.card{background:#1e293b;border-radius:12px;padding:14px;margin:12px 0}
+button{padding:10px 14px;border:0;border-radius:8px;cursor:pointer;font-weight:bold}
+.verde{background:#22c55e;color:#fff}.azul{background:#2563eb;color:#fff}.vermelho{background:#dc2626;color:#fff}.cinza{background:#475569;color:#fff}
+input{width:100%;padding:10px;margin:6px 0;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#fff}
+.notice{background:#422006;border:1px solid #f59e0b;color:#fde68a;padding:10px;border-radius:10px}
+</style>
+</head>
+<body>
+<main>
+<h1>App do Entregador</h1>
+<p>Login por telefone + PIN de 4 dígitos (igual ao VaptVupt). Corridas: disponível → aguardando aceite → em rota → entregue.</p>
+<div id="aviso" class="notice">Modo DEMO: Firebase não configurado. Use o motoboy de teste: telefone (48) 99999-0001, PIN 1234.</div>
+<div class="card" id="loginBox">
+<h2>Acesso do entregador</h2>
+<input id="tel" placeholder="Telefone">
+<input id="pin" placeholder="PIN (4 dígitos)" maxlength="4" inputmode="numeric">
+<button class="azul" onclick="login()">Entrar</button>
+</div>
+<div id="area" style="display:none">
+<p id="ola"></p><p id="saldo"></p>
+<h2>Corridas disponíveis</h2><div id="disponiveis"></div>
+<h2>Minhas corridas</h2><div id="minhas"></div>
+<button class="cinza" onclick="sair()">Sair</button>
+</div>
+<p><a href="index.html" style="color:#94a3b8">Voltar ao PDV</a></p>
+</main>
+<script type="module">
+import { loadDemo, saveDemo } from "./js/demo.js";
+import { isFirebaseConfigured } from "./firebase-config.js";
+let eu = null; let lojaId = new URLSearchParams(location.search).get("loja") || "bacondelivery";
+if (isFirebaseConfigured()) document.getElementById("aviso").style.display = "none";
+function lista() {
+  const db = loadDemo();
+  const disp = db.pedidos.filter(p => p.lojaId === lojaId && (p.status === "disponivel" || p.status === "na_cozinha"));
+  const minhas = db.pedidos.filter(p => p.motoboyId === eu?.id && ["aguardando_aceite", "em_rota"].includes(p.status));
+  document.getElementById("disponiveis").innerHTML = disp.length ? disp.map(p => `<div class="card"><b>#${p.id.slice(-6)} — ${p.cliente || "Cliente"}</b><br>${p.endereco || ""}<br>Pedido ${p.valorPedido?.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} • Moto ${(p.valorMotoboy || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}<br><button class="verde" onclick="aceitar('${p.id}')">ACEITAR ENTREGA</button></div>`).join("") : "<p>Nenhuma entrega disponível no momento.</p>";
+  document.getElementById("minhas").innerHTML = minhas.length ? minhas.map(p => `<div class="card"><b>#${p.id.slice(-6)} — ${p.cliente || ""}</b><br>${p.endereco || ""}<br>Status: ${p.status}<br><input id="cod-${p.id}" placeholder="Código de confirmação do cliente"><button class="azul" onclick="confirmar('${p.id}')">CONFIRMAR ENTREGA</button> <button class="vermelho" onclick="devolver('${p.id}')">Devolver</button></div>`).join("") : "<p>Você não tem entregas em andamento.</p>";
+}
+window.login = () => {
+  const tel = document.getElementById("tel").value.trim(); const pin = document.getElementById("pin").value.trim();
+  const db = loadDemo(); eu = db.entregadores.find(e => e.telefone === tel && e.pin === pin);
+  if (!eu) return alert("Telefone ou PIN inválidos.");
+  document.getElementById("loginBox").style.display = "none"; document.getElementById("area").style.display = "block";
+  document.getElementById("ola").textContent = `Olá, ${eu.nome}`;
+  document.getElementById("saldo").textContent = `Saldo: ${(eu.saldo || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} • Entregas: ${eu.entregasConcluidas || 0}`;
+  lista(); setInterval(lista, 5000);
+};
+window.aceitar = id => { const db = loadDemo(); const p = db.pedidos.find(x => x.id === id); p.status = "aguardando_aceite"; p.motoboyId = eu.id; p.motoboyNome = eu.nome; saveDemo(db); lista(); };
+window.devolver = id => { const db = loadDemo(); const p = db.pedidos.find(x => x.id === id); p.status = "disponivel"; p.motoboyId = null; p.motoboyNome = null; saveDemo(db); lista(); };
+window.confirmar = id => {
+  const db = loadDemo(); const p = db.pedidos.find(x => x.id === id);
+  const cod = document.getElementById("cod-" + id).value.trim();
+  if (cod !== String(p.codigoConfirmacao)) return alert("Código errado. Peça o código ao cliente.");
+  p.status = "entregue"; eu.saldo = (eu.saldo || 0) + Number(p.valorMotoboy || 0); eu.entregasConcluidas = (eu.entregasConcluidas || 0) + 1;
+  const m = db.entregadores.find(e => e.id === eu.id); Object.assign(m, eu); saveDemo(db);
+  alert(`Entrega concluída! + ${(p.valorMotoboy || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} na sua carteira.`); lista();
+};
+window.sair = () => location.reload();
+</script>
+</body>
+</html>
