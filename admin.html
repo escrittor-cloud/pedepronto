@@ -42,6 +42,7 @@ a{color:#38bdf8}
 <label>Slug / link — /loja/slug</label><input id="novaLojaSlug" placeholder="Ex.: hamburgueria-modelo">
 <label>Usuário de login da loja</label><input id="novaLojaUsuario" placeholder="Ex.: hamburgueria">
 <label>Senha de login da loja</label><input id="novaLojaSenha" type="password" placeholder="Defina uma senha forte — a loja usa ela no PDV">
+<label>Ícone da loja (URL ou arquivo em assets/)</label><input id="novaLojaIcone" placeholder="Ex.: assets/logo.svg ou https://...">
 <label>Cor da loja</label><div style="display:flex;gap:8px;align-items:center"><input id="novaLojaCor" type="color" value="#e11d48" style="width:60px;height:42px;padding:2px;flex:none"><input id="novaLojaCorHex" value="#e11d48" placeholder="#e11d48" style="flex:1"></div>
 <div class="amostra" id="amostraNovaLoja"></div>
 <p style="font-size:.85rem">Cada módulo usa um tom dessa cor (PDV mais forte, Caixa quase branco).</p>
@@ -78,9 +79,9 @@ a{color:#38bdf8}
 </main>
 <script type="module">
 import { loadDemo, saveDemo } from "./js/demo.js";
-import { seedStore, modoIntegrador, descricaoModoIntegrador } from "./js/core.js";
+import { seedStore, modoIntegrador, descricaoModoIntegrador, sanitizarSlug, enderecoLoja } from "./js/core.js";
 import { firebaseConfig, isFirebaseConfigured } from "./firebase-config.js";
-import { aplicarTema, gerarTema, normalizarCor } from "./js/tema.js";
+import { aplicarTema, gerarTema, normalizarCor, resolverIconeLoja } from "./js/tema.js";
 import { getSession, setSession, clearSession, loginMaster, masterPinConfigured, secretsStatus } from "./js/auth.js";
 let db = loadDemo();
 let lojaAtual = db.lojas[0];
@@ -99,7 +100,7 @@ function ligarCorAdmin() {
 ligarCorAdmin();
 function render() {
   aplicarTema(lojaAtual.corTema);
-  document.getElementById("lojasMaster").innerHTML = db.lojas.map(l => `<div class="card"><b>${l.nome}</b> — /loja/${l.slug} — login: ${l.usuarioLogin || "(sem usuário)"}<br><label style="display:inline-flex;gap:6px;align-items:center">Cor da loja <input type="color" value="${normalizarCor(l.corTema)}" style="width:44px;height:32px;padding:2px" onchange="trocarCorLojaAdmin('${l.id}',this.value)"> ${normalizarCor(l.corTema)}</label><br><label>Modo do Integrador <select style="width:auto;display:inline-block" onchange="trocarModoIntegradorAdmin('${l.id}',this.value)"><option value="nova aba" ${modoIntegrador(l) === "nova aba" ? "selected" : ""}>Nova aba (padrão)</option><option value="interno" ${modoIntegrador(l) === "interno" ? "selected" : ""}>Interno</option></select></label> — ${descricaoModoIntegrador(l)}<br>Módulos: ${Object.entries(l.modulos || {}).map(([k, v]) => `<label style="display:inline-block;margin-right:10px"><input type="checkbox" style="width:auto" ${v ? "checked" : ""} onchange="toggleModulo('${l.id}','${k}',this.checked)"> ${k}</label>`).join("")}</div>`).join("");
+  document.getElementById("lojasMaster").innerHTML = db.lojas.map(l => { const e = enderecoLoja(location.origin, l.slug); return `<div class="card"><img src="${resolverIconeLoja(l)}" alt="Ícone de ${l.nome}" style="width:42px;height:42px;object-fit:cover;border-radius:10px;background:#fff;vertical-align:middle"> <b>${l.nome}</b><br>Endereço completo da loja:<br>PDV: <a href="${e.pdv}" target="_blank">${e.pdv}</a><br>Cardápio: <a href="${e.cardapio}" target="_blank">${e.cardapio}</a><br>Entregador: <a href="${e.entregador}" target="_blank">${e.entregador}</a><br>Login: ${l.usuarioLogin || "(sem usuário)"}<br><label>Nome da loja</label><input id="edit-nome-${l.id}" value="${String(l.nome).replace(/"/g, "&quot;")}"><label>Usuário de login</label><input id="edit-usuario-${l.id}" value="${String(l.usuarioLogin || "").replace(/"/g, "&quot;")}"><label>Nova senha (deixe em branco para manter a atual)</label><input id="edit-senha-${l.id}" type="password" placeholder="Nova senha — em branco mantém"><label>Ícone da loja (URL ou arquivo em assets/)</label><input id="edit-icone-${l.id}" value="${String(l.icone || l.logo || "").replace(/"/g, "&quot;")}"><br><button class="verde" onclick="editarLojaAdmin('${l.id}')">Salvar nome, usuário, senha e ícone</button><br><label style="display:inline-flex;gap:6px;align-items:center">Cor da loja <input type="color" value="${normalizarCor(l.corTema)}" style="width:44px;height:32px;padding:2px" onchange="trocarCorLojaAdmin('${l.id}',this.value)"> ${normalizarCor(l.corTema)}</label><br><label>Modo do Integrador <select style="width:auto;display:inline-block" onchange="trocarModoIntegradorAdmin('${l.id}',this.value)"><option value="nova aba" ${modoIntegrador(l) === "nova aba" ? "selected" : ""}>Nova aba (padrão)</option><option value="interno" ${modoIntegrador(l) === "interno" ? "selected" : ""}>Interno</option></select></label> — ${descricaoModoIntegrador(l)}<br>Módulos: ${Object.entries(l.modulos || {}).map(([k, v]) => `<label style="display:inline-block;margin-right:10px"><input type="checkbox" style="width:auto" ${v ? "checked" : ""} onchange="toggleModulo('${l.id}','${k}',this.checked)"> ${k}</label>`).join("")}</div>`; }).join("");
   document.getElementById("intLoja").innerHTML = db.lojas.map(l => `<option value="${l.id}">${l.nome}</option>`).join("");
   document.getElementById("links").innerHTML = db.lojas.map(l => `<div>🏪 <b>${l.nome}</b><br>PDV (equipe): ${location.origin}/loja/${l.slug}<br>Cardápio (clientes): ${location.origin}/cardapio.html?loja=${l.slug}<br>Entregador: ${location.origin}/entregador.html?loja=${l.slug}<br>VaptVupt (nova aba): https://vaptvupt-six.vercel.app/?loja=${encodeURIComponent(l.vaptvuptLojaId || l.id)}<br>Entregador VaptVupt (nova aba): https://vaptvupt-six.vercel.app/entregador.html?loja=${encodeURIComponent(l.vaptvuptLojaId || l.id)}<br>VaptVupt avulso (venda separada, mesmo link): https://vaptvupt-six.vercel.app/?loja=${encodeURIComponent(l.vaptvuptLojaId || l.id)}</div>`).join("");
   document.getElementById("segredos").innerHTML = secretsStatus().map(s => `<div>${s.nome}: <b>${s.status}</b></div>`).join("");
@@ -120,16 +121,17 @@ document.getElementById("intLoja").addEventListener("change", carregarIntegracao
 window.toggleModulo = (lojaId, mod, on) => { const l = db.lojas.find(x => x.id === lojaId); if (l) { l.modulos[mod] = on; saveDemo(db); render(); } };
 window.trocarModoIntegradorAdmin = (lojaId, modo) => { const l = db.lojas.find(x => x.id === lojaId); if (!l) return; l.modoIntegrador = modoIntegrador({ modoIntegrador: modo }); saveDemo(db); render(); };
 window.trocarCorLojaAdmin = (lojaId, cor) => { const l = db.lojas.find(x => x.id === lojaId); if (!l) return; l.corTema = normalizarCor(cor); saveDemo(db); render(); };
+window.editarLojaAdmin = lojaId => { const l = db.lojas.find(x => x.id === lojaId); if (!l) return; const nome = document.getElementById("edit-nome-" + lojaId)?.value.trim(); const usuario = document.getElementById("edit-usuario-" + lojaId)?.value.trim().toLowerCase(); const senha = document.getElementById("edit-senha-" + lojaId)?.value || ""; const icone = document.getElementById("edit-icone-" + lojaId)?.value.trim(); if (!nome || !usuario) return alert("Informe o nome e o usuário de login da loja."); if (senha && senha.length < 4) return alert("A senha nova precisa ter ao menos 4 caracteres."); l.nome = nome; l.usuarioLogin = usuario; if (senha) l.senhaLogin = senha; if (icone) l.icone = icone; saveDemo(db); render(); alert(`Loja atualizada: ${l.nome} — ${enderecoLoja(location.origin, l.slug).pdv}`); };
 window.criarLoja = () => {
   const nome = document.getElementById("novaLojaNome").value.trim();
-  const slug = (document.getElementById("novaLojaSlug").value.trim() || nome.toLowerCase().replace(/\s+/g, "-")).replace(/[^a-z0-9-]/g, "");
+  const slug = sanitizarSlug(document.getElementById("novaLojaSlug").value, nome);
   const usuario = document.getElementById("novaLojaUsuario").value.trim().toLowerCase();
   const senha = document.getElementById("novaLojaSenha").value;
   if (!nome || !slug || !usuario || !senha) { document.getElementById("msgLoja").textContent = "Preencha nome, slug, usuário e senha da loja."; return; }
   if (db.lojas.some(l => l.slug === slug)) { document.getElementById("msgLoja").textContent = "Já existe uma loja com esse slug."; return; }
-  const base = seedStore(); base.id = slug; base.slug = slug; base.nome = nome; base.usuarioLogin = usuario; base.senhaLogin = senha; base.corTema = normalizarCor(document.getElementById("novaLojaCor")?.value || "#e11d48");
+  const base = seedStore(); base.id = slug; base.slug = slug; base.nome = nome; base.usuarioLogin = usuario; base.senhaLogin = senha; base.corTema = normalizarCor(document.getElementById("novaLojaCor")?.value || "#e11d48"); base.icone = (document.getElementById("novaLojaIcone")?.value || "").trim() || base.logo;
   db.lojas.push(base); saveDemo(db); render();
-  document.getElementById("msgLoja").textContent = `Loja criada: /loja/${slug} — login da loja: ${usuario} (senha definida por você, não aparece aqui).`;
+  document.getElementById("msgLoja").textContent = `Loja criada: ${enderecoLoja(location.origin, slug).pdv} — login da loja: ${usuario} (senha definida por você, não aparece aqui).`;
 };
 window.salvarIntegracao = () => { const l = lojaAtual; if (!l) return; l.modoIntegrador = modoIntegrador({ modoIntegrador: document.getElementById("intModo").value }); l.vaptvuptLojaId = document.getElementById("intVaptId").value; l.ifoodMerchantId = document.getElementById("intIfood").value; l.modeloFrete = document.getElementById("intFrete").value; l.taxaBase = Number(document.getElementById("intTaxaBase").value); l.valorKm = Number(document.getElementById("intValorKm").value); l.tipoRepasse = document.getElementById("intRepasse").value; l.valorRepasse = Number(document.getElementById("intValorRepasse").value); saveDemo(db); render(); alert("Integração salva para a loja selecionada."); };
 window.abrirPdv = () => { location.href = `index.html?loja=${lojaAtual.slug || "bacondelivery"}`; };

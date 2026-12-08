@@ -51,6 +51,80 @@ Se o Firestore já tem só a Bacon, crie a Loja Modelo uma vez no
 `loja_modelo`, usuário de login `loja_modelo` e senha `123456` (teste —
 troque antes de virar loja real). Depois disso ela aparece nos links
 acima, com o cardápio da Bacon, e a Bacon continua intocada.
+**Atenção:** a Loja Modelo que o André já criou no ar foi feita com
+hífen, como `loja-modelo` — os links dela no ar são
+`/loja/loja-modelo` e `/cardapio/loja-modelo`. O seed local continua
+`loja_modelo` (o formulário agora aceita underline, então uma próxima
+loja pode ser criada com `_` sem virar `lojamodelo`).
+
+## Novidades — lote de testes de 08/12/2026 (tarde)
+
+Tudo que o André pediu nos testes da Loja Modelo, entregue neste zip:
+
+1. **Editar loja já criada (Admin Master):** em `/admin.html` e na aba
+   Admin Master do PDV, cada loja tem campos para trocar **nome, usuário
+   de login, senha** (em branco = mantém a atual) e **ícone**. Antes só
+   dava para definir isso na criação.
+2. **Ícone da loja/app editável:** campo `icone` por loja (URL ou arquivo
+   em `assets/`), na criação e na edição, no Admin Master e no Admin da
+   Loja. O ícone aparece no cabeçalho do PDV e do cardápio público.
+3. **Endereço completo da loja:** o Admin Master, a aba Admin Master do
+   PDV e o Admin da Loja mostram a **URL inteira** de cada loja
+   (ex.: `https://pedepronto-pdv.vercel.app/loja/loja-modelo`), com link
+   clicável para PDV, cardápio e entregador — não só o slug.
+4. **Slug com underline:** o formulário de criar loja aceitava só
+   `[a-z0-9-]` e transformava `loja_modelo` em `lojamodelo`. Agora
+   `sanitizarSlug()` (em `js/core.js`) aceita `_`: `loja_modelo` fica
+   `loja_modelo`. A Loja Modelo que já está no ar foi criada como
+   `loja-modelo` (com hífen, que sempre funcionou) e continua valendo.
+5. **Garçom editável:** na aba Garçons, cada garçom tem campos para
+   trocar **nome e % de comissão** (botão Salvar) e botão **Excluir**.
+   Antes só dava para cadastrar.
+6. **Cardápio/PDV:**
+   - **Buscador corrigido:** o buscador do PDV só casava nome+descrição
+     exatos e o **cardápio público não tinha buscador nenhum** — por isso
+     parecia "não funcionar". Agora PDV e cardápio usam a mesma busca
+     (`filtrarMenu`, em `js/core.js`): sem acento, sem maiúscula/minúscula,
+     casa nome, descrição, **categoria** e **código** do produto, com
+     contador de resultados e aviso de "nenhum item encontrado".
+   - **Categorias visíveis:** o PDV agora agrupa os produtos por
+     categoria, com título e quantidade (ex.: "Porções (7)"), igual ao
+     cardápio público.
+   - **Carrinho no canto direito:** janela fixa à direita do PDV, com os
+     itens entrando e somando na hora (no celular empilha abaixo do menu).
+   - **Observação por item no carrinho:** cada item tem campo de obs
+     (ex.: "sem tomate" no combo casal) — a obs vai para o pedido, para
+     a cozinha e para o cupom.
+   - **Pedido atual logo abaixo do carrinho:** o último pedido em
+     andamento fica ali até ser finalizado ou cancelado.
+   - **Itens enumerados A, B, C:** no carrinho, no pedido, na cozinha e
+     no cupom — um por linha, não por unidade.
+7. **Mesa x delivery:**
+   - Pedido de **mesa** (e balcão) **não mostra taxa de entrega nem
+     valor do motoboy** — só o total.
+   - Pedido de **delivery** mostra como **código principal o código da
+     plataforma de origem** (iFood / WhatsDelivery / catálogo online),
+     em destaque; o código interno e o de confirmação ficam como
+     secundários. O pedido tem os campos novos `codigoExterno` e
+     `origemPlataforma` (preenchidos na criação manual, na importação
+     colada — que lê "Pedido iFood #1234", "Código: 7788" — e no
+     cardápio online). O entregador também vê o código externo em
+     destaque.
+8. **PDV Clássico (venda rápida no balcão):** nova aba **PDV Clássico**
+   no PDV, como a tela de referência do André: grade de produtos por
+   categoria, busca por **referência/código** (ex.: `burg-bacon`) ou
+   nome, **teclado numérico** (0–9, ponto, C, Enter), quantidade,
+   carrinho com obs e enumeração A/B/C, **forma de pagamento**
+   (dinheiro, cartão, Pix, carnê, boleto), **cálculo de troco**
+   (valor recebido − total, com aviso de quanto falta) e **cupom**
+   com impressão. A venda fecha como pedido `entregue` com a forma
+   de pagamento registrada.
+   - **Pedido de mesa finalizado no Caixa:** pedidos de mesa/balcão
+     com status `pronto` aparecem na aba **Caixa / Loja** em "Pedidos
+     prontos aguardando pagamento", com forma de pagamento, valor
+     recebido e botão **Receber e finalizar** (com troco). Antes o
+     pedido de mesa finalizado só aparecia no fim, clicando em
+     Caixa/Loja, sem lugar para receber.
 
 ## O que vem neste projeto
 
@@ -201,8 +275,8 @@ no PedePronto.
 
 ## Coleções no Firestore (mesmas do VaptVupt)
 
-- `lojas` — nome, slug, usuarioLogin, senhaLogin, ifoodMerchantId, appTipoCobranca, appValorCobranca, appDiaVencimento, permiteCadastroMotoboy, appSaldoAcumulado, modeloFrete, taxaBase, valorKm, tipoRepasse, valorRepasse, exigeAprovacaoCaixa, modulos, garcons, mesas, corTema, vaptvuptLojaId, modoIntegrador ("nova aba" ou "interno")
-- `pedidos` — origem (balcao/mesa/delivery/cardapio/whatsapp/whatsdelivery/anotaai/ifood/manual), cliente, clienteTelefone, endereco, distanciaKm, valorPedido, taxa, valorMotoboy, comissaoApp, itens, status (aguardando_aprovacao, na_cozinha, pronto, disponivel, aguardando_aceite, em_rota, entregue, cancelado), codigoConfirmacao, mesa, garcomId, motoboyId
+- `lojas` — nome, slug, usuarioLogin, senhaLogin, icone, ifoodMerchantId, appTipoCobranca, appValorCobranca, appDiaVencimento, permiteCadastroMotoboy, appSaldoAcumulado, modeloFrete, taxaBase, valorKm, tipoRepasse, valorRepasse, exigeAprovacaoCaixa, modulos, garcons, mesas, corTema, vaptvuptLojaId, modoIntegrador ("nova aba" ou "interno")
+- `pedidos` — origem (balcao/mesa/delivery/cardapio/whatsapp/whatsdelivery/anotaai/ifood/manual), cliente, clienteTelefone, endereco, distanciaKm, valorPedido, taxa, valorMotoboy, comissaoApp, itens (cada item com `obs` — observação, ex.: "sem tomate"), status (aguardando_aprovacao, na_cozinha, pronto, disponivel, aguardando_aceite, em_rota, entregue, cancelado), codigoConfirmacao, codigoExterno (código da plataforma de origem — iFood/WhatsDelivery/catálogo), origemPlataforma, formaPagamento (dinheiro, cartão, Pix, carnê, boleto), valorRecebido, troco, mesa, garcomId, motoboyId
 - `entregadores` — nome, telefone, pin, lojaId, vinculadoLoja, saldo, entregasConcluidas
 - `pagamentos_entregadores` — acertos com motoboys
 - `caixas` / `movimentacoes_caixa` — sessões e movimentos de caixa (novo neste PDV)
@@ -250,6 +324,11 @@ Enquanto estiver com placeholders, o app abre em **modo DEMO** com aviso visíve
 - **Loja nova:** no Admin Master (`/admin.html`), preencha nome, slug,
   **usuário de login** e **senha de login** da loja. Sem senha, ninguém entra
   no PDV dela.
+- **Loja já criada — editar nome, usuário, senha e ícone:** no Admin
+  Master, em "Lojas cadastradas", cada loja tem os campos de edição e o
+  botão **"Salvar nome, usuário, senha e ícone"**. A senha nova só troca
+  se você digitar uma (em branco, mantém a atual). Também dá para trocar
+  o ícone da loja no Admin da Loja (aba no PDV).
 - **Bacon Delivery (teste):** usuário `bacondelivery` / senha `123456`.
   **Troque essa senha no Admin Master antes de usar em loja real.**
 - **Loja Modelo (treino):** usuário `loja_modelo` / senha `123456` (teste).

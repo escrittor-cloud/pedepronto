@@ -43,6 +43,7 @@ input{width:100%;padding:10px;margin:6px 0;border-radius:8px;border:1px solid #4
 <script type="module">
 import { loadDemo, saveDemo, demoLoja } from "./js/demo.js";
 import { aplicarTema } from "./js/tema.js";
+import { codigoPrincipalPedido, origemPlataformaLabel } from "./js/core.js";
 import { isFirebaseConfigured } from "./firebase-config.js";
 let eu = null; let lojaId = new URLSearchParams(location.search).get("loja") || "bacondelivery";
 aplicarTema(demoLoja(lojaId).corTema); // cor da loja pinta o app do entregador
@@ -52,8 +53,8 @@ function lista() {
   const db = loadDemo();
   const disp = db.pedidos.filter(p => p.lojaId === lojaId && (p.status === "disponivel" || p.status === "na_cozinha"));
   const minhas = db.pedidos.filter(p => p.motoboyId === eu?.id && ["aguardando_aceite", "em_rota"].includes(p.status));
-  document.getElementById("disponiveis").innerHTML = disp.length ? disp.map(p => `<div class="card"><b>#${p.id.slice(-6)} — ${p.cliente || "Cliente"}</b><br>${p.endereco || ""}<br>Pedido ${p.valorPedido?.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} • Moto ${(p.valorMotoboy || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}<br><button class="verde" onclick="aceitar('${p.id}')">ACEITAR ENTREGA</button></div>`).join("") : "<p>Nenhuma entrega disponível no momento.</p>";
-  document.getElementById("minhas").innerHTML = minhas.length ? minhas.map(p => `<div class="card"><b>#${p.id.slice(-6)} — ${p.cliente || ""}</b><br>${p.endereco || ""}<br>Status: ${p.status}<br><input id="cod-${p.id}" placeholder="Código de confirmação do cliente"><button class="azul" onclick="confirmar('${p.id}')">CONFIRMAR ENTREGA</button> <button class="vermelho" onclick="devolver('${p.id}')">Devolver</button></div>`).join("") : "<p>Você não tem entregas em andamento.</p>";
+  document.getElementById("disponiveis").innerHTML = disp.length ? disp.map(p => `<div class="card"><b>Código ${codigoPrincipalPedido(p)}${p.codigoExterno ? " — " + origemPlataformaLabel(p.origemPlataforma || p.origem) : ""} — ${p.cliente || "Cliente"}</b> <small>(interno #${p.id.slice(-6)})</small><br>${p.endereco || ""}<br>Pedido ${p.valorPedido?.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} • Moto ${(p.valorMotoboy || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}<br><button class="verde" onclick="aceitar('${p.id}')">ACEITAR ENTREGA</button></div>`).join("") : "<p>Nenhuma entrega disponível no momento.</p>";
+  document.getElementById("minhas").innerHTML = minhas.length ? minhas.map(p => `<div class="card"><b>Código ${codigoPrincipalPedido(p)} — ${p.cliente || ""}</b> <small>(interno #${p.id.slice(-6)})</small><br>${p.endereco || ""}<br>Status: ${p.status}<br><input id="cod-${p.id}" placeholder="Código de confirmação do cliente"><button class="azul" onclick="confirmar('${p.id}')">CONFIRMAR ENTREGA</button> <button class="vermelho" onclick="devolver('${p.id}')">Devolver</button></div>`).join("") : "<p>Você não tem entregas em andamento.</p>";
 }
 window.login = () => {
   const tel = document.getElementById("tel").value.trim(); const pin = document.getElementById("pin").value.trim();

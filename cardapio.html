@@ -24,9 +24,12 @@ input,textarea{width:100%;padding:10px;margin:6px 0;border:1px solid #ccc;border
 </style>
 </head>
 <body>
-<header><img src="assets/logo.svg" alt="Bacon Delivery"><h1 id="lojaNome">Bacon Delivery</h1><p>Cardápio digital — delivery</p></header>
+<header><img id="lojaIconeCardapio" src="assets/logo.svg" alt="Ícone da loja"><h1 id="lojaNome">Bacon Delivery</h1><p>Cardápio digital — delivery</p></header>
 <main>
 <div id="aviso" class="notice">Modo DEMO: o Firebase ainda não foi configurado. Seu pedido fica salvo neste navegador para teste. Veja o README-DEPLOY.md para ligar a sincronização.</div>
+<label for="buscaCardapio" style="font-weight:bold">Buscar no cardápio</label>
+<input id="buscaCardapio" placeholder="Ex.: bacon, dog, batata, porções..." oninput="renderMenuCardapio()">
+<p id="buscaInfoCardapio" style="font-size:.85rem;color:#555"></p>
 <div id="menu"></div>
 <h2>Seus dados para entrega</h2>
 <input id="cliente" placeholder="Seu nome">
@@ -39,25 +42,37 @@ input,textarea{width:100%;padding:10px;margin:6px 0;border:1px solid #ccc;border
 <script type="module">
 import { MENU, BRL, CATEGORIAS } from "./js/menu.js";
 import { loadDemo, saveDemo, demoLoja } from "./js/demo.js";
-import { novoPedido, calcFrete, calcRepasse, calcComissaoApp } from "./js/core.js";
-import { aplicarTema, cardapioDaLoja, resolverImagemProduto } from "./js/tema.js";
+import { novoPedido, calcFrete, calcRepasse, calcComissaoApp, filtrarMenu } from "./js/core.js";
+import { aplicarTema, cardapioDaLoja, resolverImagemProduto, resolverIconeLoja } from "./js/tema.js";
 import { firebaseConfig, isFirebaseConfigured } from "./firebase-config.js";
 const params = new URLSearchParams(location.search);
 const loja = demoLoja(params.get("loja") || "bacondelivery");
 aplicarTema(loja.corTema);
 const MENU_LOJA = cardapioDaLoja(MENU, loja);
 document.getElementById("lojaNome").textContent = loja.nome;
+document.getElementById("lojaIconeCardapio").src = resolverIconeLoja(loja);
 if (isFirebaseConfigured()) document.getElementById("aviso").style.display = "none";
 const carrinho = new Map();
 const menuEl = document.getElementById("menu");
-for (const cat of CATEGORIAS) {
-  const h = document.createElement("h2"); h.className = "cat"; h.textContent = cat; menuEl.appendChild(h);
-  for (const p of MENU_LOJA.filter(x => x.cat === cat)) {
-    const d = document.createElement("div"); d.className = "item";
-    d.innerHTML = `<img src="${resolverImagemProduto(p)}" alt="Foto de ${p.nome}" onerror="this.onerror=null;this.src='assets/burguer.svg'"><div style="flex:1"><h3>${p.nome}</h3><p>${p.desc}</p><div class="qtd"><button data-a="-" data-id="${p.id}">−</button><span id="q-${p.id}">0</span><button data-a="+" data-id="${p.id}">+</button></div></div><div class="preco">${BRL(p.preco)}</div>`;
-    menuEl.appendChild(d);
+window.renderMenuCardapio = () => {
+  const q = document.getElementById("buscaCardapio").value || "";
+  const lista = filtrarMenu(MENU_LOJA, q);
+  menuEl.innerHTML = "";
+  const info = document.getElementById("buscaInfoCardapio");
+  if (info) info.textContent = q.trim() ? `${lista.length} item(ns) para "${q.trim()}"` : `${lista.length} itens no cardápio`;
+  if (!lista.length) { menuEl.innerHTML = "<p>Nenhum item encontrado. Tente outro nome, categoria ou código.</p>"; return; }
+  for (const cat of CATEGORIAS) {
+    const itens = lista.filter(x => x.cat === cat);
+    if (!itens.length) continue;
+    const h = document.createElement("h2"); h.className = "cat"; h.textContent = `${cat} (${itens.length})`; menuEl.appendChild(h);
+    for (const p of itens) {
+      const d = document.createElement("div"); d.className = "item";
+      d.innerHTML = `<img src="${resolverImagemProduto(p)}" alt="Foto de ${p.nome}" onerror="this.onerror=null;this.src='assets/burguer.svg'"><div style="flex:1"><h3>${p.nome}</h3><p>${p.desc}</p><div class="qtd"><button data-a="-" data-id="${p.id}">−</button><span id="q-${p.id}">${carrinho.get(p.id) || 0}</span><button data-a="+" data-id="${p.id}">+</button></div></div><div class="preco">${BRL(p.preco)}</div>`;
+      menuEl.appendChild(d);
+    }
   }
-}
+};
+renderMenuCardapio();
 menuEl.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   const id = b.dataset.id; const p = MENU_LOJA.find(x => x.id === id);

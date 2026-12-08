@@ -139,6 +139,14 @@ export function resolverImagemProduto(p) {
   return "assets/" + img.replace(/^\.\//, "");
 }
 
+// Ícone da loja/app: campo `icone` da loja (editável no Admin Master e no
+// Admin da Loja), com fallback para `logo` e para o logo genérico.
+export function resolverIconeLoja(loja) {
+  const ic = String((loja && (loja.icone || loja.logo)) || "").trim();
+  if (!ic) return "assets/logo.svg";
+  return resolverImagemProduto({ imagem: ic });
+}
+
 // Mescla o cardápio base (js/menu.js) com as alterações da loja.
 // loja.produtos = { [idDoProduto]: { nome?, desc?, preco?, imagem? } }
 // loja.produtosExtras = [ { id, cat, nome, desc, preco, imagem } ]

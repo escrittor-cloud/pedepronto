@@ -39,7 +39,17 @@ export function calcFechamento(esperado, contado) {
 export function parseOrderText(texto, menu = []) {
   const t = String(texto || "");
   const linhas = t.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
-  const out = { cliente: "", clienteTelefone: "", endereco: "", itens: [], observacao: "" };
+  const out = { cliente: "", clienteTelefone: "", endereco: "", itens: [], observacao: "", codigoExterno: "", origemPlataforma: "" };
+  // Código da plataforma de origem (iFood / WhatsDelivery / Anota Aí / catálogo):
+  // "Pedido iFood #1234", "Código: 9531", "Pedido #A1B2", "ifood 12345".
+  const mCod = t.match(/(?:pedido|c[oó]digo|ifood|whatsdelivery|anota\s*a[ií]|cat[aá]logo)[^\n#\d]{0,20}#?\s*([A-Za-z0-9][A-Za-z0-9\-]{2,20})/i)
+    || t.match(/#\s*([A-Za-z0-9][A-Za-z0-9\-]{2,20})/);
+  if (mCod) out.codigoExterno = mCod[1];
+  const tl = t.toLowerCase();
+  if (tl.includes("ifood")) out.origemPlataforma = "ifood";
+  else if (tl.includes("whatsdelivery") || tl.includes("whats delivery")) out.origemPlataforma = "whatsdelivery";
+  else if (tl.includes("anota")) out.origemPlataforma = "anotaai";
+  else if (tl.includes("catálogo") || tl.includes("catalogo")) out.origemPlataforma = "cardapio";
   const tel = t.match(/\(?\d{2}\)?\s*\d{4,5}[- ]?\d{4}/);
   if (tel) out.clienteTelefone = tel[0];
   const end = linhas.find(l => /^(end|endereço|endereco|rua|av\.?|avenida)/i.test(l));
@@ -81,11 +91,115 @@ export function linkVaptVuptEntregador(loja = {}) {
   const id = String(loja.vaptvuptLojaId || "").trim() || loja.id || loja.slug || "";
   return id ? VAPTVUPT_URL + "entregador.html?loja=" + encodeURIComponent(id) : VAPTVUPT_URL + "entregador.html";
 }
+// --- Slug: aceitar underline (loja_modelo fica loja_modelo) ----------------
+// Antes o formulário removia "_" e "loja_modelo" virava "lojamodelo".
+// Agora "_" é válido no slug; só saem acentos, espaços (viram "-") e
+// caracteres que não são letra, número, "-" ou "_".
+export function sanitizarSlug(slug, nome = "") {
+  let s = String(slug || "").trim().toLowerCase();
+  if (!s && nome) s = String(nome).trim().toLowerCase();
+  s = s.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  s = s.replace(/[\s.]+/g, "-");
+  s = s.replace(/[^a-z0-9-_]/g, "");
+  s = s.replace(/-+/g, "-").replace(/_+/g, "_");
+  s = s.replace(/^[-_]+|[-_]+$/g, "");
+  return s;
+}
+
+// --- Garçom: editar nome/% e excluir (funções puras, sem DOM) ---------------
+export function editarGarcom(garcons, id, { nome, comissaoPct } = {}) {
+  const lista = Array.isArray(garcons) ? [...garcons] : [];
+  const i = lista.findIndex(g => g.id === id);
+  if (i < 0) return lista;
+  const g = { ...lista[i] };
+  if (nome !== undefined) { const n = String(nome).trim(); if (n) g.nome = n; }
+  if (comissaoPct !== undefined) { const p = Number(comissaoPct); if (Number.isFinite(p)) g.comissaoPct = Math.max(0, Math.min(100, p)); }
+  lista[i] = g;
+  return lista;
+}
+export function removerGarcom(garcons, id) {
+  return (Array.isArray(garcons) ? garcons : []).filter(g => g.id !== id);
+}
+
+// --- PDV clássico: formas de pagamento e troco -------------------------------
+export const FORMAS_PAGAMENTO = ["dinheiro", "cartão", "pix", "carnê", "boleto"];
+export function normalizarFormaPagamento(f) {
+  const s = String(f || "").trim().toLowerCase();
+  const v = { cartao: "cartão", carne: "carnê" }[s] || s;
+  return FORMAS_PAGAMENTO.includes(v) ? v : "dinheiro";
+}
+// Troco = recebido − total (nunca negativo); falta = o que ainda falta pagar.
+export function calcTroco(total, recebido) {
+  const t = Number(total || 0), r = Number(recebido || 0);
+  return {
+    total: Number(t.toFixed(2)), recebido: Number(r.toFixed(2)),
+    troco: Number(Math.max(0, r - t).toFixed(2)),
+    falta: Number(Math.max(0, t - r).toFixed(2)),
+    pago: r >= t,
+  };
+}
+
+// --- Busca no cardápio (PDV e cardápio público usam a mesma) ----------------
+// Antes o buscador do PDV só casava nome+desc exatos (sem acento, sem
+// categoria) e o cardápio público não tinha buscador nenhum — por isso o
+// André achou que "não funciona". Agora: sem acento, sem maiúscula, casa
+// nome, descrição, categoria e id do produto.
+export function normalizarBusca(q) {
+  return String(q || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+}
+export function filtrarMenu(menu, q) {
+  const termo = normalizarBusca(q);
+  if (!termo) return [...(menu || [])];
+  return (menu || []).filter(p =>
+    normalizarBusca([p.nome, p.desc, p.cat, p.id].filter(Boolean).join(" ")).includes(termo));
+}
+
+// --- Enumerar itens do pedido: A, B, C... (um por linha, não por unidade) ---
+export function enumerarItens(itens) {
+  return (itens || []).map((it, i) => ({
+    ...it,
+    letra: String.fromCharCode(65 + (i % 26)) + (i >= 26 ? String(Math.floor(i / 26) + 1) : ""),
+  }));
+}
+
+// --- Mesa x delivery: o que mostrar ------------------------------------------
+// Mesa (e balcão) não têm entrega: não mostrar taxa nem valor do motoboy.
+// Delivery mostra taxa/moto e, como código principal, o código da
+// plataforma de origem (iFood / WhatsDelivery / catálogo online).
+export function mostrarTaxas(pedido) {
+  const o = String(pedido?.origem || "").toLowerCase();
+  return ["delivery", "cardapio", "ifood", "whatsdelivery", "anotaai", "whatsapp"].includes(o);
+}
+export function codigoPrincipalPedido(p) {
+  const ext = String(p?.codigoExterno || "").trim();
+  if (ext) return ext;
+  const conf = String(p?.codigoConfirmacao || "").trim();
+  if (conf) return conf;
+  return p?.id ? "#" + String(p.id).slice(-6) : "";
+}
+export function origemPlataformaLabel(origem) {
+  const o = String(origem || "").toLowerCase();
+  return { ifood: "iFood", whatsdelivery: "WhatsDelivery", anotaai: "Anota Aí", cardapio: "Catálogo online", whatsapp: "WhatsApp", delivery: "Delivery", mesa: "Mesa", balcao: "Balcão" }[o] || origem || "";
+}
+
+// --- Endereço completo da loja (URL inteira, não só o slug) ------------------
+export function enderecoLoja(base, slug) {
+  const b = String(base || "").replace(/\/+$/, "") || "https://pedepronto-pdv.vercel.app";
+  const s = encodeURIComponent(String(slug || ""));
+  return {
+    pdv: `${b}/loja/${s}`,
+    cardapio: `${b}/cardapio/${s}`,
+    cardapioHtml: `${b}/cardapio.html?loja=${s}`,
+    entregador: `${b}/entregador/${s}`,
+    admin: `${b}/admin`,
+  };
+}
+
 export function seedStore() {
   return {
     id: "bacondelivery", slug: "bacondelivery", nome: "Bacon Delivery",
     usuarioLogin: "bacondelivery", senhaLogin: "123456", // SENHA DE TESTE — troque no Admin Master antes de loja real (ver README-DEPLOY.md)
-    corTema: "#e11d48", logo: "assets/burguer.svg",
+    corTema: "#e11d48", logo: "assets/burguer.svg", icone: "assets/burguer.svg", // ícone da loja/app — editável no Admin Master e no Admin da Loja
     ifoodMerchantId: "", appTipoCobranca: "percent_pedido", appValorCobranca: 0.10,
     appDiaVencimento: 10, appSaldoAcumulado: 0, permiteCadastroMotoboy: true,
     modeloFrete: "por_km", taxaBase: 5, valorKm: 1.5, faixas: [],
@@ -108,7 +222,7 @@ export function seedModeloStore() {
   return {
     id: "loja_modelo", slug: "loja_modelo", nome: "Loja Modelo",
     usuarioLogin: "loja_modelo", senhaLogin: "123456", // SENHA DE TESTE — troque no Admin Master antes de loja real (ver README-DEPLOY.md)
-    corTema: "#2563eb", logo: "assets/logo.svg",
+    corTema: "#2563eb", logo: "assets/logo.svg", icone: "assets/logo.svg", // ícone da loja/app — editável no Admin Master e no Admin da Loja
     ifoodMerchantId: "", appTipoCobranca: "percent_pedido", appValorCobranca: 0.10,
     appDiaVencimento: 10, appSaldoAcumulado: 0, permiteCadastroMotoboy: true,
     modeloFrete: "por_km", taxaBase: 5, valorKm: 1.5, faixas: [],
@@ -120,7 +234,7 @@ export function seedModeloStore() {
     mesas: Array.from({ length: 12 }, (_, i) => ({ numero: i + 1, ocupada: false }))
   };
 }
-export function novoPedido({ origem = "balcao", lojaId = "bacondelivery", itens = [], cliente = "", clienteTelefone = "", endereco = "", mesa = null, garcomId = null, distanciaKm = 0, taxa = 0 } = {}) {
+export function novoPedido({ origem = "balcao", lojaId = "bacondelivery", itens = [], cliente = "", clienteTelefone = "", endereco = "", mesa = null, garcomId = null, distanciaKm = 0, taxa = 0, codigoExterno = "", origemPlataforma = "", formaPagamento = "", valorRecebido = null, troco = 0 } = {}) {
   const valorPedido = itens.reduce((s, it) => s + Number(it.preco || 0) * Number(it.qtd || 1), 0);
   return {
     id: "ped-" + Date.now().toString(36) + Math.floor(Math.random() * 999),
@@ -128,6 +242,14 @@ export function novoPedido({ origem = "balcao", lojaId = "bacondelivery", itens 
     itens, valorPedido: Number(valorPedido.toFixed(2)),
     distanciaKm: Number(distanciaKm || 0), taxa: Number(taxa || 0),
     valorMotoboy: 0, comissaoApp: 0, codigoConfirmacao: String(Math.floor(1000 + Math.random() * 9000)),
+    // Código da plataforma de origem (iFood/WhatsDelivery/catálogo): é o
+    // código principal do pedido de delivery; o interno (#id) fica secundário.
+    codigoExterno: String(codigoExterno || "").trim(),
+    origemPlataforma: String(origemPlataforma || "").trim(),
+    // Pagamento (PDV clássico / Caixa): forma, valor recebido e troco.
+    formaPagamento: String(formaPagamento || "").trim(),
+    valorRecebido: valorRecebido === null || valorRecebido === undefined ? null : Number(valorRecebido),
+    troco: Number(troco || 0),
     status: "aguardando_aprovacao", criadoEm: new Date().toISOString()
   };
 }
