@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin Master — PedePronto</title>
+<style>
+:root{--cor-loja:#e11d48;--cor-modulo-1:#e11d48;--cor-modulo-2:#ec8296;--cor-modulo-3:#f5b8c4;--cor-modulo-4:#fce9ed;--cor-modulo-1-texto:#fff}
+*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;margin:0;background:#0f172a;color:#e2e8f0}
+main{max-width:900px;margin:0 auto;padding:16px}
+h1{color:var(--cor-modulo-1)}
+.amostra{display:flex;gap:6px;margin:8px 0}.amostra div{flex:1;padding:10px 4px;border-radius:8px;text-align:center;font-size:.72rem;border:1px solid rgba(255,255,255,.25);min-height:44px}.card{background:#1e293b;border-radius:12px;padding:14px;margin:12px 0}
+button{padding:10px 14px;border:0;border-radius:8px;cursor:pointer;font-weight:bold}
+.verde{background:#22c55e;color:#fff}.azul{background:#2563eb;color:#fff}.rosa{background:#e11d48;color:#fff}.cinza{background:#475569;color:#fff}
+input,select{width:100%;padding:10px;margin:6px 0;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#fff}
+label{font-size:.85rem;font-weight:bold}
+.notice{background:#422006;border:1px solid #f59e0b;color:#fde68a;padding:10px;border-radius:10px}
+a{color:#38bdf8}
+</style>
+</head>
+<body>
+<main>
+<h1>Admin Master — PedePronto</h1>
+<p>Área restrita. Só quem tem o login Master entra aqui. O cardápio público continua sem login.</p>
+<div id="loginBox" class="card">
+<h2>Entrar como Master</h2>
+<p><b>Opção 1 (produção):</b> e-mail + senha do Firebase Auth.</p>
+<label>E-mail (Firebase Auth)</label><input id="mEmail" type="email" placeholder="voce@exemplo.com">
+<label>Senha</label><input id="mSenha" type="password" placeholder="Senha do Firebase Auth">
+<p><b>Opção 2 (só para teste):</b> PIN Master, se configurado em <code>js/master-pin.js</code>.</p>
+<label>PIN Master (teste)</label><input id="mPin" type="password" placeholder="PIN de teste, se configurado" inputmode="numeric">
+<div id="mErro" style="color:#fca5a5"></div>
+<button class="azul" onclick="entrarMaster()">Entrar</button>
+<p><a href="cardapio.html">Ver cardápio público</a> • <a href="index.html">Voltar ao PDV (login da loja)</a></p>
+</div>
+<div id="area" style="display:none">
+<p id="ola"></p>
+<button class="cinza" onclick="sair()">Sair</button>
+<button class="verde" onclick="abrirPdv()">Abrir PDV como Master</button>
+<div class="card"><h2>Criar loja</h2>
+<label>Nome da loja</label><input id="novaLojaNome" placeholder="Ex.: Hamburgueria Modelo">
+<label>Slug / link — /loja/slug</label><input id="novaLojaSlug" placeholder="Ex.: hamburgueria-modelo">
+<label>Usuário de login da loja</label><input id="novaLojaUsuario" placeholder="Ex.: hamburgueria">
+<label>Senha de login da loja</label><input id="novaLojaSenha" type="password" placeholder="Defina uma senha forte — a loja usa ela no PDV">
+<label>Cor da loja</label><div style="display:flex;gap:8px;align-items:center"><input id="novaLojaCor" type="color" value="#e11d48" style="width:60px;height:42px;padding:2px;flex:none"><input id="novaLojaCorHex" value="#e11d48" placeholder="#e11d48" style="flex:1"></div>
+<div class="amostra" id="amostraNovaLoja"></div>
+<p style="font-size:.85rem">Cada módulo usa um tom dessa cor (PDV mais forte, Caixa quase branco).</p>
+<button class="verde" onclick="criarLoja()">Criar loja</button>
+<div id="msgLoja"></div>
+</div>
+<div class="card"><h2>Lojas cadastradas</h2><div id="lojasMaster"></div></div>
+<div class="card"><h2>Integração VaptVupt (por loja)</h2>
+<p>IDs e regras de frete/repasse por loja. <b>Credenciais nunca aparecem aqui.</b></p>
+<label>Loja</label><select id="intLoja"></select>
+<label>Modo do Integrador VaptVupt</label><select id="intModo"><option value="nova aba">Nova aba — botão “Abrir VaptVupt” (padrão)</option><option value="interno">Interno — módulo embutido no PDV</option></select>
+<p style="font-size:.85rem">Escolha na contratação e troque quando quiser. Em “nova aba” o VaptVupt abre em outra aba; em “interno” a importação e o iFood ficam dentro do PDV. O entregador é independente do modo.</p>
+<label>ID da loja no VaptVupt</label><input id="intVaptId" placeholder="ID da loja no VaptVupt">
+<label>iFood Merchant ID</label><input id="intIfood" placeholder="UUID da loja no iFood">
+<label>Modelo de frete</label><select id="intFrete"><option value="por_km">Por km</option><option value="faixas_km">Por faixas de km</option></select>
+<label>Taxa base / saída (R$)</label><input id="intTaxaBase" type="number" step="0.01" value="5">
+<label>Valor por km (R$)</label><input id="intValorKm" type="number" step="0.01" value="1.50">
+<label>Repasse ao entregador</label><select id="intRepasse"><option value="integral">Integral</option><option value="fixo">Fixo</option><option value="porcentagem">Porcentagem</option></select>
+<label>Valor do repasse (R$ ou %)</label><input id="intValorRepasse" type="number" step="0.01" value="7">
+<button class="azul" onclick="salvarIntegracao()">Salvar integração</button>
+</div>
+<div class="card"><h2>VaptVupt avulso — venda separada</h2>
+<p>O VaptVupt continua sendo vendido sozinho, como era antes: integrador + entregador em <a href="https://vaptvupt-six.vercel.app/" target="_blank" rel="noopener">vaptvupt-six.vercel.app</a> (repositório <a href="https://github.com/escrittor-cloud/Vapt-vupt" target="_blank" rel="noopener">github.com/escrittor-cloud/Vapt-vupt</a>), no projeto Firebase próprio dele, com as coleções dele. O PedePronto só abre o link e/ou importa pedidos dele — vender só o VaptVupt, só o PedePronto, ou os dois juntos <b>não muda nada</b> no outro produto e não interfere no funcionamento dele.</p>
+<p style="font-size:.85rem">Link avulso por loja (abaixo, em “Links de cada loja”): <code>https://vaptvupt-six.vercel.app/?loja=ID_DA_LOJA</code> — é o link para vender/entregar o VaptVupt sozinho, sem o PedePronto.</p></div>
+<div class="card"><h2>Credenciais do servidor — só status, nunca valores</h2>
+<p>As chaves vivem nas variáveis de ambiente do Vercel. Aqui aparece só se você precisa conferir lá.</p><div id="segredos"></div></div>
+<div class="card"><h2>Links de cada loja — quem recebe cada um</h2><div id="links"></div>
+<p><b>VaptVupt</b>: o integrador abre em outra aba — <a href="https://vaptvupt-six.vercel.app/" target="_blank" rel="noopener">abrir VaptVupt ↗</a> (com <code>?loja=ID_DA_LOJA</code>), <b>ou</b> como módulo interno no PDV, conforme o modo escolhido por loja no Admin Master.<br>
+<b>VaptVupt avulso</b>: pode ser vendido sozinho, sem o PedePronto — veja o cartão “VaptVupt avulso — venda separada” acima.<br>
+<b>PDV da loja</b> (/loja/slug): só a equipe da loja, com login da loja.<br>
+<b>Cardápio público</b> (cardapio.html?loja=slug): pode divulgar para clientes.<br>
+<b>Entregador</b> (entregador.html?loja=slug): só os motoboys da loja, com telefone + PIN.<br>
+<b>Admin Master</b> (esta página): só você, com login Master. <b>Nunca divulgue este link.</b></p></div>
+</main>
+<script type="module">
+import { loadDemo, saveDemo } from "./js/demo.js";
+import { seedStore, modoIntegrador, descricaoModoIntegrador } from "./js/core.js";
+import { firebaseConfig, isFirebaseConfigured } from "./firebase-config.js";
+import { aplicarTema, gerarTema, normalizarCor } from "./js/tema.js";
+import { getSession, setSession, clearSession, loginMaster, masterPinConfigured, secretsStatus } from "./js/auth.js";
+let db = loadDemo();
+let lojaAtual = db.lojas[0];
+function mostrarAmostra(cor, elId) {
+  const el = document.getElementById(elId); if (!el) return;
+  const t = gerarTema(cor);
+  el.innerHTML = [[t.modulo1, "Módulo 1 — PDV", t.textoModulo1], [t.modulo2, "Módulo 2 — Mesas", t.textoModulo2], [t.modulo3, "Módulo 3 — Cozinha", t.textoModulo3], [t.modulo4, "Módulo 4 — Caixa", t.textoModulo4]].map(([c, rot, tx]) => `<div style="background:${c};color:${tx}">${rot}<br>${c}</div>`).join("");
+}
+function ligarCorAdmin() {
+  const pk = document.getElementById("novaLojaCor"), hx = document.getElementById("novaLojaCorHex");
+  if (!pk) return;
+  pk.addEventListener("input", () => { hx.value = pk.value; mostrarAmostra(pk.value, "amostraNovaLoja"); });
+  hx.addEventListener("change", () => { const c = normalizarCor(hx.value); pk.value = c; hx.value = c; mostrarAmostra(c, "amostraNovaLoja"); });
+  mostrarAmostra(pk.value, "amostraNovaLoja");
+}
+ligarCorAdmin();
+function render() {
+  aplicarTema(lojaAtual.corTema);
+  document.getElementById("lojasMaster").innerHTML = db.lojas.map(l => `<div class="card"><b>${l.nome}</b> — /loja/${l.slug} — login: ${l.usuarioLogin || "(sem usuário)"}<br><label style="display:inline-flex;gap:6px;align-items:center">Cor da loja <input type="color" value="${normalizarCor(l.corTema)}" style="width:44px;height:32px;padding:2px" onchange="trocarCorLojaAdmin('${l.id}',this.value)"> ${normalizarCor(l.corTema)}</label><br><label>Modo do Integrador <select style="width:auto;display:inline-block" onchange="trocarModoIntegradorAdmin('${l.id}',this.value)"><option value="nova aba" ${modoIntegrador(l) === "nova aba" ? "selected" : ""}>Nova aba (padrão)</option><option value="interno" ${modoIntegrador(l) === "interno" ? "selected" : ""}>Interno</option></select></label> — ${descricaoModoIntegrador(l)}<br>Módulos: ${Object.entries(l.modulos || {}).map(([k, v]) => `<label style="display:inline-block;margin-right:10px"><input type="checkbox" style="width:auto" ${v ? "checked" : ""} onchange="toggleModulo('${l.id}','${k}',this.checked)"> ${k}</label>`).join("")}</div>`).join("");
+  document.getElementById("intLoja").innerHTML = db.lojas.map(l => `<option value="${l.id}">${l.nome}</option>`).join("");
+  document.getElementById("links").innerHTML = db.lojas.map(l => `<div>🏪 <b>${l.nome}</b><br>PDV (equipe): ${location.origin}/loja/${l.slug}<br>Cardápio (clientes): ${location.origin}/cardapio.html?loja=${l.slug}<br>Entregador: ${location.origin}/entregador.html?loja=${l.slug}<br>VaptVupt (nova aba): https://vaptvupt-six.vercel.app/?loja=${encodeURIComponent(l.vaptvuptLojaId || l.id)}<br>Entregador VaptVupt (nova aba): https://vaptvupt-six.vercel.app/entregador.html?loja=${encodeURIComponent(l.vaptvuptLojaId || l.id)}<br>VaptVupt avulso (venda separada, mesmo link): https://vaptvupt-six.vercel.app/?loja=${encodeURIComponent(l.vaptvuptLojaId || l.id)}</div>`).join("");
+  document.getElementById("segredos").innerHTML = secretsStatus().map(s => `<div>${s.nome}: <b>${s.status}</b></div>`).join("");
+  carregarIntegracao();
+}
+function carregarIntegracao() {
+  const l = db.lojas.find(x => x.id === document.getElementById("intLoja").value) || db.lojas[0]; if (!l) return; lojaAtual = l;
+  document.getElementById("intModo").value = modoIntegrador(l);
+  document.getElementById("intVaptId").value = l.vaptvuptLojaId || "";
+  document.getElementById("intIfood").value = l.ifoodMerchantId || "";
+  document.getElementById("intFrete").value = l.modeloFrete || "por_km";
+  document.getElementById("intTaxaBase").value = l.taxaBase ?? 5;
+  document.getElementById("intValorKm").value = l.valorKm ?? 1.5;
+  document.getElementById("intRepasse").value = l.tipoRepasse || "integral";
+  document.getElementById("intValorRepasse").value = l.valorRepasse ?? 7;
+}
+document.getElementById("intLoja").addEventListener("change", carregarIntegracao);
+window.toggleModulo = (lojaId, mod, on) => { const l = db.lojas.find(x => x.id === lojaId); if (l) { l.modulos[mod] = on; saveDemo(db); render(); } };
+window.trocarModoIntegradorAdmin = (lojaId, modo) => { const l = db.lojas.find(x => x.id === lojaId); if (!l) return; l.modoIntegrador = modoIntegrador({ modoIntegrador: modo }); saveDemo(db); render(); };
+window.trocarCorLojaAdmin = (lojaId, cor) => { const l = db.lojas.find(x => x.id === lojaId); if (!l) return; l.corTema = normalizarCor(cor); saveDemo(db); render(); };
+window.criarLoja = () => {
+  const nome = document.getElementById("novaLojaNome").value.trim();
+  const slug = (document.getElementById("novaLojaSlug").value.trim() || nome.toLowerCase().replace(/\s+/g, "-")).replace(/[^a-z0-9-]/g, "");
+  const usuario = document.getElementById("novaLojaUsuario").value.trim().toLowerCase();
+  const senha = document.getElementById("novaLojaSenha").value;
+  if (!nome || !slug || !usuario || !senha) { document.getElementById("msgLoja").textContent = "Preencha nome, slug, usuário e senha da loja."; return; }
+  if (db.lojas.some(l => l.slug === slug)) { document.getElementById("msgLoja").textContent = "Já existe uma loja com esse slug."; return; }
+  const base = seedStore(); base.id = slug; base.slug = slug; base.nome = nome; base.usuarioLogin = usuario; base.senhaLogin = senha; base.corTema = normalizarCor(document.getElementById("novaLojaCor")?.value || "#e11d48");
+  db.lojas.push(base); saveDemo(db); render();
+  document.getElementById("msgLoja").textContent = `Loja criada: /loja/${slug} — login da loja: ${usuario} (senha definida por você, não aparece aqui).`;
+};
+window.salvarIntegracao = () => { const l = lojaAtual; if (!l) return; l.modoIntegrador = modoIntegrador({ modoIntegrador: document.getElementById("intModo").value }); l.vaptvuptLojaId = document.getElementById("intVaptId").value; l.ifoodMerchantId = document.getElementById("intIfood").value; l.modeloFrete = document.getElementById("intFrete").value; l.taxaBase = Number(document.getElementById("intTaxaBase").value); l.valorKm = Number(document.getElementById("intValorKm").value); l.tipoRepasse = document.getElementById("intRepasse").value; l.valorRepasse = Number(document.getElementById("intValorRepasse").value); saveDemo(db); render(); alert("Integração salva para a loja selecionada."); };
+window.abrirPdv = () => { location.href = `index.html?loja=${lojaAtual.slug || "bacondelivery"}`; };
+window.sair = () => { clearSession(); location.reload(); };
+window.entrarMaster = async () => {
+  try {
+    const s = await loginMaster({ email: document.getElementById("mEmail").value, senha: document.getElementById("mSenha").value, pin: document.getElementById("mPin").value, firebaseConfig, isFirebaseConfigured });
+    setSession(s); mostrar();
+  } catch (e) { document.getElementById("mErro").textContent = e.message; }
+};
+async function mostrar() {
+  const s = getSession();
+  if (!s || s.type !== "master") return;
+  document.getElementById("loginBox").style.display = "none";
+  document.getElementById("area").style.display = "block";
+  document.getElementById("ola").textContent = `Logado como Master${s.email ? " — " + s.email : ""} (${s.via === "pin-teste" ? "PIN DE TESTE — troque por Firebase Auth antes de lojas reais" : "Firebase Auth"}).`;
+  render();
+}
+if (!(await masterPinConfigured()) && !isFirebaseConfigured()) {
+  document.getElementById("mErro").textContent = "Aviso: Firebase Auth e PIN Master não configurados. Configure um dos dois (ver README-DEPLOY.md) — sem isso ninguém consegue entrar no Master.";
+}
+mostrar();
+</script>
+</body>
+</html>

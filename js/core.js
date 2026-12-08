@@ -55,15 +55,42 @@ export function parseOrderText(texto, menu = []) {
   }
   return out;
 }
+// Links do VaptVupt — modo por loja (Admin Master / Admin da Loja).
+// modoIntegrador: "nova aba" (padrão, como o André pediu primeiro) abre o
+// VaptVupt em outra aba; "interno" usa o módulo embutido no PDV (colar o
+// texto do pedido + sincronizar iFood), sem sair do PedePronto.
+// O entregador é independente do modo: pode ir direto para o VaptVupt
+// mesmo com o integrador desligado (despachar → "disponivel").
+export const VAPTVUPT_URL = "https://vaptvupt-six.vercel.app/";
+export const VAPTVUPT_REPO = "https://github.com/escrittor-cloud/Vapt-vupt";
+export const MODOS_INTEGRADOR = { NOVA_ABA: "nova aba", INTERNO: "interno" };
+export function modoIntegrador(loja = {}) {
+  const m = String(loja.modoIntegrador || "").trim().toLowerCase();
+  return m === "interno" ? "interno" : "nova aba";
+}
+export function descricaoModoIntegrador(loja = {}) {
+  return modoIntegrador(loja) === "interno"
+    ? "Interno — módulo embutido no PDV (colar pedido + iFood), sem sair do PedePronto"
+    : "Nova aba — botão “Abrir VaptVupt” (nova aba, com a loja no link)";
+}
+export function linkVaptVupt(loja = {}) {
+  const id = String(loja.vaptvuptLojaId || "").trim() || loja.id || loja.slug || "";
+  return id ? VAPTVUPT_URL + "?loja=" + encodeURIComponent(id) : VAPTVUPT_URL;
+}
+export function linkVaptVuptEntregador(loja = {}) {
+  const id = String(loja.vaptvuptLojaId || "").trim() || loja.id || loja.slug || "";
+  return id ? VAPTVUPT_URL + "entregador.html?loja=" + encodeURIComponent(id) : VAPTVUPT_URL + "entregador.html";
+}
 export function seedStore() {
   return {
     id: "bacondelivery", slug: "bacondelivery", nome: "Bacon Delivery",
-    usuarioLogin: "bacondelivery", senhaLogin: "",
+    usuarioLogin: "bacondelivery", senhaLogin: "123456", // SENHA DE TESTE — troque no Admin Master antes de loja real (ver README-DEPLOY.md)
     corTema: "#e11d48", logo: "assets/burguer.svg",
     ifoodMerchantId: "", appTipoCobranca: "percent_pedido", appValorCobranca: 0.10,
     appDiaVencimento: 10, appSaldoAcumulado: 0, permiteCadastroMotoboy: true,
     modeloFrete: "por_km", taxaBase: 5, valorKm: 1.5, faixas: [],
     tipoRepasse: "integral", valorRepasse: 7,
+    vaptvuptLojaId: "", modoIntegrador: "nova aba", // "nova aba" (padrão) ou "interno" — escolha do Admin Master, por loja
     exigeAprovacaoCaixa: true,
     modulos: { caixa: true, garcom: true, cardapio: true, integrador: true, entregador: true },
     garcons: [{ id: "g1", nome: "Garçom 1", comissaoPct: 10 }],

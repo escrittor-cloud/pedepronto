@@ -5,9 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Entregador — VaptVupt / PDV Bacon Delivery</title>
 <style>
+:root{--cor-loja:#e11d48;--cor-modulo-1:#e11d48;--cor-modulo-2:#ec8296;--cor-modulo-3:#f5b8c4;--cor-modulo-4:#fce9ed;--cor-modulo-1-texto:#fff}
 *{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;margin:0;background:#0f172a;color:#e2e8f0}
 main{max-width:700px;margin:0 auto;padding:16px}
-h1{color:#38bdf8}.card{background:#1e293b;border-radius:12px;padding:14px;margin:12px 0}
+h1{color:var(--cor-modulo-1)}.card{background:#1e293b;border-radius:12px;padding:14px;margin:12px 0}
 button{padding:10px 14px;border:0;border-radius:8px;cursor:pointer;font-weight:bold}
 .verde{background:#22c55e;color:#fff}.azul{background:#2563eb;color:#fff}.vermelho{background:#dc2626;color:#fff}.cinza{background:#475569;color:#fff}
 input{width:100%;padding:10px;margin:6px 0;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#fff}
@@ -18,6 +19,12 @@ input{width:100%;padding:10px;margin:6px 0;border-radius:8px;border:1px solid #4
 <main>
 <h1>App do Entregador</h1>
 <p>Login por telefone + PIN de 4 dígitos (igual ao VaptVupt). Corridas: disponível → aguardando aceite → em rota → entregue.</p>
+<div class="card" style="border:2px solid var(--cor-modulo-1)">
+<h2 style="margin-top:0">Os entregadores usam o app do VaptVupt</h2>
+<p>Esta página funciona igual para teste, mas no dia a dia o motoboy usa o <b>app/APK do VaptVupt</b>, com o mesmo login (telefone + PIN).</p>
+<a id="linkVaptEntregador" href="https://vaptvupt-six.vercel.app/entregador.html" target="_blank" rel="noopener" style="display:block;text-align:center;background:var(--cor-modulo-1);color:var(--cor-modulo-1-texto);padding:14px;border-radius:10px;font-weight:bold;text-decoration:none">Abrir app do entregador (VaptVupt) ↗</a>
+<p style="font-size:.85rem">Abre em nova aba, já com a loja desta página no link.</p>
+</div>
 <div id="aviso" class="notice">Modo DEMO: Firebase não configurado. Use o motoboy de teste: telefone (48) 99999-0001, PIN 1234.</div>
 <div class="card" id="loginBox">
 <h2>Acesso do entregador</h2>
@@ -31,12 +38,15 @@ input{width:100%;padding:10px;margin:6px 0;border-radius:8px;border:1px solid #4
 <h2>Minhas corridas</h2><div id="minhas"></div>
 <button class="cinza" onclick="sair()">Sair</button>
 </div>
-<p><a href="index.html" style="color:#94a3b8">Voltar ao PDV</a></p>
+<p><a href="index.html" style="color:#94a3b8">Área da loja (login da equipe)</a></p>
 </main>
 <script type="module">
-import { loadDemo, saveDemo } from "./js/demo.js";
+import { loadDemo, saveDemo, demoLoja } from "./js/demo.js";
+import { aplicarTema } from "./js/tema.js";
 import { isFirebaseConfigured } from "./firebase-config.js";
 let eu = null; let lojaId = new URLSearchParams(location.search).get("loja") || "bacondelivery";
+aplicarTema(demoLoja(lojaId).corTema); // cor da loja pinta o app do entregador
+(function () { const a = document.getElementById("linkVaptEntregador"); if (a) a.href = "https://vaptvupt-six.vercel.app/entregador.html?loja=" + encodeURIComponent(lojaId); })();
 if (isFirebaseConfigured()) document.getElementById("aviso").style.display = "none";
 function lista() {
   const db = loadDemo();

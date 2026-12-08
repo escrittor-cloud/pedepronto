@@ -5,26 +5,39 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>PDV Bacon Delivery — Multiloja</title>
 <style>
+:root{--cor-loja:#e11d48;--cor-modulo-1:#e11d48;--cor-modulo-2:#ec8296;--cor-modulo-3:#f5b8c4;--cor-modulo-4:#fce9ed;--cor-modulo-1-escuro:#c41840;--cor-modulo-1-texto:#fff;--cor-modulo-2-texto:#1f2937;--cor-modulo-3-texto:#1f2937;--cor-modulo-4-texto:#1f2937}
 *{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;margin:0;background:#f8fafc;color:#1f2937}
-header{background:#111827;color:#fff;padding:14px 18px;display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+header{background:var(--cor-loja);color:var(--cor-modulo-1-texto);padding:14px 18px;display:flex;gap:14px;flex-wrap:wrap;align-items:center}
 header h1{margin:0;font-size:1.2rem}header select{padding:8px;border-radius:8px}
 .badge{background:#f59e0b;color:#111;padding:4px 10px;border-radius:20px;font-size:.8rem;font-weight:bold}
 .badge.ok{background:#22c55e;color:#fff}
 nav{display:flex;gap:6px;flex-wrap:wrap;background:#fff;padding:10px;border-bottom:1px solid #e5e7eb;position:sticky;top:0;z-index:5}
 nav button{padding:10px 12px;border:1px solid #ddd;background:#f8fafc;border-radius:10px;cursor:pointer}
-nav button.ativo{background:#e11d48;color:#fff;border-color:#e11d48}
+nav button.ativo{background:var(--cor-modulo-1);color:var(--cor-modulo-1-texto);border-color:var(--cor-modulo-1)}
+section{border-radius:12px;padding:4px 8px 12px;margin-bottom:12px}
+#s-pdv{background:var(--cor-modulo-1)}
+#s-mesas{background:var(--cor-modulo-2)}
+#s-cozinha{background:var(--cor-modulo-3)}
+#s-caixa{background:var(--cor-modulo-4)}
+#s-garcons{background:var(--cor-modulo-2)}
+#s-integrador{background:var(--cor-modulo-3)}
+#s-master{background:var(--cor-modulo-1)}
+#s-loja{background:var(--cor-modulo-2)}
+.amostra{display:flex;gap:6px;margin:8px 0}.amostra div{flex:1;padding:10px 4px;border-radius:8px;text-align:center;font-size:.72rem;border:1px solid rgba(0,0,0,.15);min-height:44px}
 main{max-width:1100px;margin:0 auto;padding:16px}
 section{display:none}section.ativo{display:block}
+#tabs,#appMain{display:none}
+#loginGate{max-width:520px;margin:40px auto}
 .card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:14px;margin:12px 0}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
 .prod{border:1px solid #eee;border-radius:10px;padding:10px;background:#fff}
 .prod img{width:100%;height:110px;object-fit:cover;border-radius:8px;background:#eee}
 button{padding:9px 12px;border:0;border-radius:8px;cursor:pointer;font-weight:bold}
-.verde{background:#16a34a;color:#fff}.azul{background:#2563eb;color:#fff}.rosa{background:#e11d48;color:#fff}.cinza{background:#e5e7eb}.amarelo{background:#f59e0b}
+.verde{background:#16a34a;color:#fff}.azul{background:#2563eb;color:#fff}.rosa{background:var(--cor-modulo-1);color:var(--cor-modulo-1-texto)}.cinza{background:#e5e7eb}.amarelo{background:#f59e0b}
 input,select,textarea{padding:9px;margin:5px 0;border:1px solid #ccc;border-radius:8px;width:100%}
 label{font-size:.85rem;font-weight:bold}
 .mesa{border:2px solid #ddd;border-radius:10px;padding:14px;text-align:center;cursor:pointer;background:#fff}
-.mesa.ocupada{border-color:#e11d48;background:#fff1f2}
+.mesa.ocupada{border-color:var(--cor-loja);background:var(--cor-modulo-4)}
 table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #eee;padding:8px;text-align:left}
 @media print{nav,header,.noprint{display:none!important}body{background:#fff}}
 </style>
@@ -34,7 +47,7 @@ table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #eee;pad
 <h1>PDV — <span id="lojaNome">Bacon Delivery</span></h1>
 <select id="selLoja" onchange="trocarLoja(this.value)"></select>
 <span id="modo" class="badge">DEMO — Firebase não configurado</span>
-<span id="linkLoja"></span>
+<span id="linkLoja"></span><span id="sessaoInfo" style="font-size:.85rem"></span><button id="btnSair" class="cinza" style="display:none" onclick="sair()">Sair</button>
 </header>
 <nav id="tabs">
 <button data-t="pdv" class="ativo" onclick="aba('pdv')">PDV</button>
@@ -43,10 +56,21 @@ table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #eee;pad
 <button data-t="caixa" onclick="aba('caixa')">Caixa / Loja</button>
 <button data-t="garcons" onclick="aba('garcons')">Garçons e comissões</button>
 <button data-t="integrador" onclick="aba('integrador')">Integrador VaptVupt</button>
-<button data-t="master" onclick="aba('master')">Admin Master</button>
-<button data-t="loja" onclick="aba('loja')">Admin da Loja</button>
+<button data-t="master" id="btnMaster" style="display:none" onclick="aba('master')">Admin Master</button>
+<button data-t="loja" id="btnLoja" style="display:none" onclick="aba('loja')">Admin da Loja</button>
 </nav>
-<main>
+<div id="loginGate" class="card">
+<h2>Login da loja — PedePronto</h2>
+<p>Área da equipe. O <a href="cardapio.html">cardápio digital público</a> não precisa de login.</p>
+<label>Loja</label><select id="loginLojaSel"></select>
+<label>Usuário da loja</label><input id="loginUsuario" placeholder="Ex.: bacondelivery" autocomplete="username">
+<label>Senha da loja</label><input id="loginSenha" type="password" placeholder="Senha definida no Admin Master" autocomplete="current-password">
+<div id="loginErro" style="color:#b91c1c"></div>
+<button class="rosa" onclick="entrarLoja()">Entrar no PDV</button>
+<p style="font-size:.85rem">Senha de teste da Bacon Delivery: usuário <b>bacondelivery</b> / senha <b>123456</b> — troque no Admin Master antes de loja real.<br>
+Admin Master? <a href="admin.html">Entrar em /admin.html</a> (Firebase Auth ou PIN de teste).</p>
+</div>
+<main id="appMain">
 <div id="setup" class="card" style="background:#fef3c7;border-color:#f59e0b"><b>Modo DEMO.</b> O Firebase ainda não foi configurado (firebase-config.js com placeholders). Os dados ficam só neste navegador. Para sincronizar caixa, cozinha e entregador em tempo real, siga o <b>README-DEPLOY.md</b>: crie o projeto Firebase, ative o Firestore, preencha firebase-config.js e faça o deploy no Vercel. <a href="cardapio.html">Cardápio digital público</a> • <a href="entregador.html">App do entregador</a></div>
 
 <section id="s-pdv" class="ativo">
@@ -92,8 +116,17 @@ table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #eee;pad
 
 <section id="s-integrador">
 <div class="card"><h2>Integrador VaptVupt</h2>
-<p>Origens: WhatsApp, WhatsDelivery, Anota Aí, iFood e manual. Pedidos de outras plataformas entram aqui, voltam ao PDV aguardando finalização e vão para o motoboy.</p>
-<label>Colar texto do pedido (WhatsApp / WhatsDelivery / Anota Aí)</label>
+<p id="modoIntegradorTexto"></p>
+<div id="intNovaAba">
+<p>O VaptVupt abre em <b>outra aba</b>, com a loja já passada no link.</p>
+<a id="linkVaptVupt" href="https://vaptvupt-six.vercel.app/" target="_blank" rel="noopener" style="display:block;text-align:center;background:var(--cor-modulo-1);color:var(--cor-modulo-1-texto);padding:16px;border-radius:12px;font-size:1.15rem;font-weight:bold;text-decoration:none">Abrir VaptVupt ↗</a>
+<p style="font-size:.9rem">Abre <b>https://vaptvupt-six.vercel.app/</b> em nova aba, com <code>?loja=ID_DA_LOJA</code> (o ID configurado no Admin Master, ou o ID da loja atual). Lá ficam o painel da loja, a importação por WhatsApp/WhatsDelivery, o iFood e os entregadores.</p>
+</div>
+<div id="intInterno" style="display:none">
+<p>O VaptVupt está como <b>módulo interno</b> nesta loja: a importação e o iFood funcionam aqui dentro, sem sair do PDV. Para voltar a abrir em nova aba, mude o modo no Admin Master ou no Admin da Loja.</p>
+</div>
+<p style="font-size:.9rem"><b>Importação — funciona nos dois modos:</b> cole o texto do pedido abaixo que ele entra no PDV aguardando aprovação.</p>
+<label>Colar texto do pedido (WhatsApp / WhatsDelivery / Anota Aí) — fallback</label>
 <textarea id="textoPedido" rows="5" placeholder="Cole aqui a mensagem do cliente ou do cardápio digital..."></textarea>
 <button class="azul" onclick="importarTexto()">Importar pedido (leitura automática)</button>
 <div id="importado"></div>
@@ -104,10 +137,18 @@ table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #eee;pad
 <section id="s-master">
 <div class="card"><h2>Admin Master — criar lojas e módulos</h2>
 <label>Nome da loja</label><input id="novaLojaNome" placeholder="Ex.: Hamburgueria Modelo">
-<label>Slug / link — /loja/slug e cardapio.html?loja=slug</label><input id="novaLojaSlug" placeholder="Ex.: hamburgueria-modelo">
+<label>Slug / link — /loja/slug</label><input id="novaLojaSlug" placeholder="Ex.: hamburgueria-modelo">
+<label>Usuário de login da loja</label><input id="novaLojaUsuario" placeholder="Ex.: hamburgueria">
+<label>Senha de login da loja</label><input id="novaLojaSenha" type="password" placeholder="Senha forte — a loja usa ela no PDV">
+<label>Cor da loja</label><div style="display:flex;gap:8px;align-items:center"><input id="novaLojaCor" type="color" value="#e11d48" style="width:60px;height:42px;padding:2px;flex:none"><input id="novaLojaCorHex" value="#e11d48" placeholder="#e11d48" style="flex:1"></div>
+<div class="amostra" id="amostraNovaLoja"></div>
+<p style="font-size:.85rem">Cada módulo usa um tom dessa cor: PDV mais forte, Mesas mais fraco, Cozinha ainda mais fraco, Caixa quase branco. Dá para trocar depois, por loja, no Admin Master ou no Admin da Loja.</p>
 <button class="verde" onclick="criarLoja()">Criar loja</button>
-<div id="lojasMaster"></div></div>
+<div id="lojasMaster"></div><div class="card"><h3>Credenciais do servidor — só status, nunca valores</h3><div id="segredosStatus"></div><p style="font-size:.85rem">As chaves vivem nas variáveis de ambiente do Vercel. Nenhum valor aparece aqui.</p></div></div>
 <div class="card"><h2>Integração VaptVupt (por loja)</h2><p>Campos configuráveis no Admin Master. Credenciais (IFOOD_CLIENT_ID, IFOOD_CLIENT_SECRET, GEMINI_API_KEY, FIREBASE_SERVICE_ACCOUNT) vão nas variáveis de ambiente do Vercel — nunca no código.</p>
+<label>Modo do Integrador VaptVupt</label><select id="intModo"><option value="nova aba">Nova aba — botão “Abrir VaptVupt” (padrão)</option><option value="interno">Interno — módulo embutido no PDV</option></select>
+<p style="font-size:.85rem">Escolha na contratação (Admin Master) e troque quando quiser: em “nova aba” o VaptVupt abre em outra aba; em “interno” a importação e o iFood ficam dentro do PDV. O entregador é independente do modo.</p>
+<p style="font-size:.85rem"><b>VaptVupt avulso (venda separada):</b> o VaptVupt também é vendido sozinho, como antes — integrador + entregador em <a href="https://vaptvupt-six.vercel.app/" target="_blank" rel="noopener">vaptvupt-six.vercel.app</a>, no projeto Firebase próprio dele. Vender só o VaptVupt, só o PedePronto, ou os dois juntos não muda nada no outro produto. Veja o README-DEPLOY.md.</p>
 <label>ID da loja no VaptVupt</label><input id="intVaptId" placeholder="ID da loja no VaptVupt">
 <label>iFood Merchant ID</label><input id="intIfood" placeholder="UUID da loja no iFood">
 <label>Modelo de frete</label><select id="intFrete"><option value="por_km">Por km</option><option value="faixas_km">Por faixas de km</option></select>
@@ -122,17 +163,41 @@ table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #eee;pad
 <div class="card"><h2>Admin da Loja</h2>
 <label><input type="checkbox" id="exigeAprov" style="width:auto"> Exigir aprovação no caixa antes de ir para a cozinha</label>
 <p>Desligado: o pedido imprime direto no caixa e na cozinha.</p>
+<label>Modo do Integrador VaptVupt</label><select id="modoIntegradorLoja"><option value="nova aba">Nova aba — botão “Abrir VaptVupt” (padrão)</option><option value="interno">Interno — módulo embutido no PDV</option></select>
+<p style="font-size:.85rem">Em “nova aba” o VaptVupt abre em outra aba; em “interno” a importação e o iFood ficam dentro do PDV. O Master também pode trocar na contratação.</p>
 <button class="verde" onclick="salvarLojaAdmin()">Salvar</button>
+<div class="card"><h3>Cor da loja</h3>
+<p style="font-size:.9rem">A cor da loja pinta o PDV, o cardápio e o app do entregador. Cada módulo usa um tom dela.</p>
+<label>Cor da loja</label><div style="display:flex;gap:8px;align-items:center"><input id="lojaCor" type="color" value="#e11d48" style="width:60px;height:42px;padding:2px;flex:none"><input id="lojaCorHex" value="#e11d48" placeholder="#e11d48" style="flex:1"></div>
+<div class="amostra" id="amostraLoja"></div>
+<p style="font-size:.85rem">Exemplo: loja verde → PDV verde forte, Mesas verde fraco, Cozinha verde mais fraco, Caixa verde quase branco.</p></div>
+<div class="card"><h3>Cardápio — fotos dos produtos</h3>
+<p style="font-size:.9rem">Escolha o produto, troque o nome/preço se precisar e coloque a foto: cole a URL da imagem ou envie a foto do aparelho. A prévia aparece abaixo.</p>
+<label>Buscar produto</label><input id="prodBusca" placeholder="Ex.: bacon, dog, batata..." oninput="renderProdutosAdmin()">
+<div id="listaProdutosAdmin"></div>
+<hr><label>Produto para editar</label><select id="prodSel" onchange="carregarProdutoForm()"></select>
+<label>Nome</label><input id="prodNome">
+<label>Preço (R$)</label><input id="prodPreco" type="number" step="0.01">
+<label>Descrição</label><textarea id="prodDesc"></textarea>
+<label>Imagem — URL da foto</label><input id="prodImagemUrl" placeholder="https://... ou assets/bacon.jpg" oninput="previewProduto()">
+<label>ou enviar foto do aparelho</label><input id="prodImagemArquivo" type="file" accept="image/*">
+<img id="prodImagemPreview" style="max-width:200px;max-height:140px;border-radius:8px;display:none" alt="Prévia da foto do produto">
+<div id="prodImagemAviso" style="font-size:.85rem;color:#92400e"></div>
+<button class="azul" onclick="salvarProduto()">Salvar foto e dados do produto</button>
+<p style="font-size:.85rem">Foto enviada fica salva como data URL (vale para teste). Para loja real, prefira subir a foto em <b>assets/</b> e escrever só o nome do arquivo no campo de imagem — veja o README.</p></div>
 <p>Cardápio digital público: <a id="linkCardapio" href="cardapio.html" target="_blank">abrir</a><br>
-App do entregador: <a id="linkEntregador" href="entregador.html" target="_blank">abrir</a></p></div>
+App do entregador: <a id="linkEntregador" href="entregador.html" target="_blank">abrir</a><br>
+Entregador no VaptVupt (nova aba): <a id="linkEntregadorVapt" href="https://vaptvupt-six.vercel.app/entregador.html" target="_blank" rel="noopener">abrir app do entregador ↗</a> — os entregadores usam o app/APK do VaptVupt.</p></div>
 </section>
 </main>
 
 <script type="module">
 import { MENU, BRL, CATEGORIAS } from "./js/menu.js";
-import { calcFrete, calcRepasse, calcComissaoApp, calcCaixaEsperado, calcFechamento, parseOrderText, seedStore, novoPedido } from "./js/core.js";
+import { calcFrete, calcRepasse, calcComissaoApp, calcCaixaEsperado, calcFechamento, parseOrderText, seedStore, novoPedido, linkVaptVupt, linkVaptVuptEntregador, modoIntegrador, descricaoModoIntegrador } from "./js/core.js";
 import { loadDemo, saveDemo } from "./js/demo.js";
 import { firebaseConfig, isFirebaseConfigured } from "./firebase-config.js";
+import { aplicarTema, cardapioDaLoja, gerarTema, normalizarCor, resolverImagemProduto, validarImagemDataUrl } from "./js/tema.js";
+import { getSession, setSession, clearSession, loginLoja, secretsStatus } from "./js/auth.js";
 const FIREBASE = isFirebaseConfigured();
 let fb = null;
 if (FIREBASE) {
@@ -147,13 +212,94 @@ let db = loadDemo();
 let loja = db.lojas[0];
 let carrinho = new Map();
 let caixaAberto = null;
+let sessao = getSession();
+// Cardápio da loja atual: MENU base + alterações salvas na loja (nome, preço,
+// descrição e foto por produto). A foto usa `imagem`, com `img` de fallback.
+function menuDaLoja() { return cardapioDaLoja(MENU, loja); }
+function mostrarAmostra(cor, elId) {
+  const el = document.getElementById(elId); if (!el) return;
+  const t = gerarTema(cor);
+  const tons = [[t.modulo1, "Módulo 1<br>PDV", t.textoModulo1], [t.modulo2, "Módulo 2<br>Mesas", t.textoModulo2], [t.modulo3, "Módulo 3<br>Cozinha", t.textoModulo3], [t.modulo4, "Módulo 4<br>Caixa", t.textoModulo4]];
+  el.innerHTML = tons.map(([c, rot, tx]) => `<div style="background:${c};color:${tx}">${rot}<br>${c}</div>`).join("");
+}
+function ligarCor(pickerId, hexId, amostraId, aoMudar) {
+  const pk = document.getElementById(pickerId), hx = document.getElementById(hexId);
+  if (!pk || !hx) return;
+  pk.addEventListener("input", () => { hx.value = pk.value; mostrarAmostra(pk.value, amostraId); if (aoMudar) aoMudar(pk.value); });
+  hx.addEventListener("change", () => { const c = normalizarCor(hx.value); pk.value = c; hx.value = c; mostrarAmostra(c, amostraId); if (aoMudar) aoMudar(c); });
+  mostrarAmostra(pk.value, amostraId);
+}
+ligarCor("novaLojaCor", "novaLojaCorHex", "amostraNovaLoja");
+ligarCor("lojaCor", "lojaCorHex", "amostraLoja", c => { loja.corTema = c; aplicarTema(c); });
+aplicarTema(loja.corTema);
+const paramsLoja = new URLSearchParams(location.search).get("loja");
+function mostrarApp() {
+  document.getElementById("loginGate").style.display = "none";
+  document.getElementById("tabs").style.display = "flex";
+  document.getElementById("appMain").style.display = "block";
+  document.getElementById("btnSair").style.display = "inline-block";
+  document.getElementById("sessaoInfo").textContent = sessao.type === "master" ? `Master${sessao.email ? " — " + sessao.email : ""}` : `Loja: ${sessao.nome || sessao.slug}`;
+  // Admin Master só para Master; Admin da Loja para loja logada ou Master.
+  document.getElementById("btnMaster").style.display = sessao.type === "master" ? "inline-block" : "none";
+  document.getElementById("btnLoja").style.display = "inline-block";
+  // Loja logada fica travada na sua loja; Master pode trocar de loja.
+  document.getElementById("selLoja").disabled = sessao.type === "loja";
+  if (sessao.type === "loja") { loja = db.lojas.find(l => l.id === sessao.lojaId) || loja; }
+  iniciarFirebase(); renderAll();
+}
+function mostrarLogin() {
+  document.getElementById("loginGate").style.display = "block";
+  document.getElementById("tabs").style.display = "none";
+  document.getElementById("appMain").style.display = "none";
+  const sel = document.getElementById("loginLojaSel");
+  sel.innerHTML = db.lojas.map(l => `<option value="${l.slug}" ${paramsLoja === l.slug ? "selected" : ""}>${l.nome}</option>`).join("");
+  document.getElementById("loginUsuario").value = paramsLoja || db.lojas[0]?.slug || "";
+}
+window.entrarLoja = () => {
+  try {
+    const slug = document.getElementById("loginLojaSel").value;
+    sessao = loginLoja(db, { slug, usuario: document.getElementById("loginUsuario").value, senha: document.getElementById("loginSenha").value });
+    setSession(sessao); mostrarApp();
+  } catch (e) { document.getElementById("loginErro").textContent = e.message; }
+};
+window.sair = () => { clearSession(); location.reload(); };
+let _fbIniciado = false;
+function iniciarFirebase() {
+  if (!FIREBASE || _fbIniciado) return; _fbIniciado = true;
+  fb.onSnapshot(fb.collection(fb.db, "pedidos"), snap => { db.pedidos = snap.docs.map(d => ({ id: d.id, ...d.data() })); renderPedidos(); renderCaixa(); });
+  fb.onSnapshot(fb.collection(fb.db, "lojas"), snap => { if (snap.docs.length) { db.lojas = snap.docs.map(d => ({ id: d.id, ...d.data() })); loja = db.lojas.find(l => l.id === loja.id) || db.lojas[0]; renderLojaSel(); renderMaster(); } });
+}
+// Persistir alterações de loja no Firestore quando configurado (melhor esforço).
+async function salvarLojaFirestore(l) {
+  if (!FIREBASE || !fb) return;
+  try { const { doc, setDoc } = fb; await setDoc(doc(fb.db, "lojas", l.id), l, { merge: true }); } catch (e) { /* DEMO/local segue valendo */ }
+}
+
 function salvar() { if (!FIREBASE) saveDemo(db); renderAll(); }
 window.aba = t => {
+  if (!sessao) return mostrarLogin();
+  if (t === "master" && sessao.type !== "master") { alert("Admin Master só com login Master. Use /admin.html."); return; }
   document.querySelectorAll("nav button").forEach(b => b.classList.toggle("ativo", b.dataset.t === t));
   document.querySelectorAll("main section").forEach(s => s.classList.remove("ativo"));
   document.getElementById("s-" + t).classList.add("ativo");
 };
 window.trocarLoja = slug => { loja = db.lojas.find(l => l.slug === slug) || db.lojas[0]; carrinho.clear(); renderAll(); };
+function urlVaptVupt() { return linkVaptVupt(loja); }
+function atualizarModoIntegrador() {
+  const modo = modoIntegrador(loja);
+  const txt = document.getElementById("modoIntegradorTexto");
+  if (txt) txt.textContent = "Modo atual desta loja: " + descricaoModoIntegrador(loja) + ".";
+  const nova = document.getElementById("intNovaAba"), interno = document.getElementById("intInterno");
+  if (nova) nova.style.display = modo === "interno" ? "none" : "block";
+  if (interno) interno.style.display = modo === "interno" ? "block" : "none";
+  const selLoja = document.getElementById("modoIntegradorLoja"); if (selLoja) selLoja.value = modo;
+  const selMaster = document.getElementById("intModo"); if (selMaster) selMaster.value = modo;
+}
+function atualizarLinksVaptVupt() {
+  const a = document.getElementById("linkVaptVupt"); if (a) a.href = urlVaptVupt();
+  const e = document.getElementById("linkEntregadorVapt"); if (e) e.href = linkVaptVuptEntregador(loja);
+}
+window.abrirVaptVupt = () => window.open(urlVaptVupt(), "_blank", "noopener");
 function renderLojaSel() {
   const sel = document.getElementById("selLoja");
   sel.innerHTML = db.lojas.map(l => `<option value="${l.slug}" ${l.id === loja.id ? "selected" : ""}>${l.nome}</option>`).join("");
@@ -161,22 +307,28 @@ function renderLojaSel() {
   document.getElementById("linkLoja").textContent = `Link: /loja/${loja.slug}`;
   document.getElementById("linkCardapio").href = `cardapio.html?loja=${loja.slug}`;
   document.getElementById("linkEntregador").href = `entregador.html?loja=${loja.slug}`;
+  atualizarLinksVaptVupt();
+  atualizarModoIntegrador();
   document.getElementById("garcomSel").innerHTML = (loja.garcons || []).map(g => `<option value="${g.id}">${g.nome} — ${g.comissaoPct}%</option>`).join("");
   document.getElementById("exigeAprov").checked = !!loja.exigeAprovacaoCaixa;
+  aplicarTema(loja.corTema);
+  const lc = document.getElementById("lojaCor"), lh = document.getElementById("lojaCorHex");
+  if (lc) { lc.value = normalizarCor(loja.corTema); if (lh) lh.value = lc.value; mostrarAmostra(lc.value, "amostraLoja"); }
+  renderProdutosAdmin();
 }
 window.renderMenu = () => {
   const q = (document.getElementById("busca").value || "").toLowerCase();
   const el = document.getElementById("menu"); el.innerHTML = "";
-  for (const p of MENU.filter(x => !q || (x.nome + x.desc).toLowerCase().includes(q))) {
+  for (const p of menuDaLoja().filter(x => !q || (x.nome + x.desc).toLowerCase().includes(q))) {
     const d = document.createElement("div"); d.className = "prod";
-    d.innerHTML = `<img src="${p.img}" alt=""><b>${p.nome}</b><p style="font-size:.85rem;color:#555">${p.desc}</p><p>${BRL(p.preco)}</p><button class="rosa" onclick="addItem('${p.id}')">Adicionar</button>`;
+    d.innerHTML = `<img src="${resolverImagemProduto(p)}" alt="Foto de ${p.nome}" onerror="this.onerror=null;this.src='assets/burguer.svg'"><b>${p.nome}</b><p style="font-size:.85rem;color:#555">${p.desc}</p><p>${BRL(p.preco)}</p><button class="rosa" onclick="addItem('${p.id}')">Adicionar</button>`;
     el.appendChild(d);
   }
 };
 window.addItem = id => { carrinho.set(id, (carrinho.get(id) || 0) + 1); renderCarrinho(); };
 function renderCarrinho() {
   let total = 0; let html = "";
-  for (const [id, q] of carrinho) { const p = MENU.find(x => x.id === id); total += p.preco * q; html += `<div>${q}x ${p.nome} — ${BRL(p.preco * q)} <button onclick="remItem('${id}')">remover</button></div>`; }
+  for (const [id, q] of carrinho) { const p = menuDaLoja().find(x => x.id === id); if (!p) continue; total += p.preco * q; html += `<div>${q}x ${p.nome} — ${BRL(p.preco * q)} <button onclick="remItem('${id}')">remover</button></div>`; }
   document.getElementById("carrinho").innerHTML = html || "Carrinho vazio";
   document.getElementById("total").textContent = "Total: " + BRL(total);
 }
@@ -184,7 +336,7 @@ window.remItem = id => { const q = carrinho.get(id) - 1; if (q <= 0) carrinho.de
 window.criarPedido = async () => {
   if (!carrinho.size) return alert("Carrinho vazio.");
   const tipo = document.getElementById("tipo").value;
-  const itens = [...carrinho].map(([id, qtd]) => { const p = MENU.find(x => x.id === id); return { id, nome: p.nome, preco: p.preco, qtd }; });
+  const itens = [...carrinho].map(([id, qtd]) => { const p = menuDaLoja().find(x => x.id === id); return { id, nome: p.nome, preco: p.preco, qtd }; });
   const pedido = novoPedido({ origem: tipo === "delivery" ? "delivery" : tipo === "mesa" ? "mesa" : "balcao", lojaId: loja.id, itens, cliente: document.getElementById("cliNome").value, clienteTelefone: document.getElementById("cliTel").value, endereco: document.getElementById("cliEnd").value, mesa: tipo === "mesa" ? Number(document.getElementById("mesaNum").value) || null : null, garcomId: tipo === "mesa" ? document.getElementById("garcomSel").value : null, distanciaKm: tipo === "delivery" ? 4 : 0, taxa: tipo === "delivery" ? calcFrete({ modeloFrete: loja.modeloFrete, taxaBase: loja.taxaBase, valorKm: loja.valorKm, distanciaKm: 4 }) : 0 });
   pedido.observacao = document.getElementById("cliObs").value;
   pedido.valorMotoboy = calcRepasse(pedido.taxa, loja);
@@ -238,10 +390,10 @@ function renderGarcons() {
   const hoje = db.pedidos.filter(p => p.lojaId === loja.id && p.status === "entregue");
   document.getElementById("garcons").innerHTML = (loja.garcons || []).map(g => { const vendas = hoje.filter(p => p.garcomId === g.id).reduce((s, p) => s + Number(p.valorPedido || 0), 0); const comissao = vendas * Number(g.comissaoPct || 0) / 100; return `<div class="card">${g.nome} — ${g.comissaoPct}% • vendas finalizadas ${BRL(vendas)} • comissão ${BRL(comissao)}</div>`; }).join("");
 }
-window.addGarcom = () => { const nome = document.getElementById("novoGarcomNome").value.trim(); if (!nome) return alert("Informe o nome."); loja.garcons.push({ id: "g" + Date.now(), nome, comissaoPct: Number(document.getElementById("novoGarcomPct").value || 0) }); salvar(); };
+window.addGarcom = () => { const nome = document.getElementById("novoGarcomNome").value.trim(); if (!nome) return alert("Informe o nome."); loja.garcons.push({ id: "g" + Date.now(), nome, comissaoPct: Number(document.getElementById("novoGarcomPct").value || 0) }); salvar(); salvarLojaFirestore(loja); };
 window.importarTexto = () => {
   const texto = document.getElementById("textoPedido").value;
-  const r = parseOrderText(texto, MENU);
+  const r = parseOrderText(texto, menuDaLoja());
   document.getElementById("importado").innerHTML = `<div class="card"><b>Pedido lido:</b> ${r.cliente || "(sem nome)"} ${r.clienteTelefone} — ${r.endereco}<br>${r.itens.map(i => `${i.qtd}x ${i.nome}`).join(", ") || "Nenhum item reconhecido no cardápio."}<br><button class="verde" onclick="criarPedidoImportado()">Criar pedido no PDV</button></div>`;
   window._importado = r;
 };
@@ -249,11 +401,18 @@ window.criarPedidoImportado = () => { const r = window._importado; if (!r?.itens
 window.sincronizarIfood = async () => { document.getElementById("ifoodStatus").textContent = "Consultando..."; try { const res = await fetch(`/api/ifood-polling?loja=${loja.id}`); const j = await res.json(); document.getElementById("ifoodStatus").textContent = j.ok ? `OK — ${j.eventos || 0} eventos` : `Aviso: ${j.erro || "não configurado"}`; } catch (e) { document.getElementById("ifoodStatus").textContent = "Erro: " + e.message; } };
 window.criarLoja = () => {
   const nome = document.getElementById("novaLojaNome").value.trim(); const slug = (document.getElementById("novaLojaSlug").value.trim() || nome.toLowerCase().replace(/\s+/g, "-")).replace(/[^a-z0-9-]/g, "");
+  const usuario = (document.getElementById("novaLojaUsuario")?.value || "").trim().toLowerCase();
+  const senha = document.getElementById("novaLojaSenha")?.value || "";
   if (!nome || !slug) return alert("Informe nome e slug.");
-  const base = seedStore(); base.id = slug; base.slug = slug; base.nome = nome; db.lojas.push(base); salvar(); alert(`Loja criada: /loja/${slug} — cardapio.html?loja=${slug}`);
+  if (!usuario || !senha) return alert("Defina o usuário e a senha de login desta loja — sem eles ninguém entra no PDV dela.");
+  const base = seedStore(); base.id = slug; base.slug = slug; base.nome = nome; base.usuarioLogin = usuario; base.senhaLogin = senha; base.corTema = normalizarCor(document.getElementById("novaLojaCor")?.value || "#e11d48"); db.lojas.push(base); salvar(); salvarLojaFirestore(base); alert(`Loja criada: /loja/${slug} — login da loja: ${usuario}`);
 };
 function renderMaster() {
-  document.getElementById("lojasMaster").innerHTML = db.lojas.map(l => `<div class="card"><b>${l.nome}</b> — /loja/${l.slug}<br>Módulos: ${Object.entries(l.modulos || {}).map(([k, v]) => `<label style="display:inline-block;margin-right:10px"><input type="checkbox" style="width:auto" ${v ? "checked" : ""} onchange="toggleModulo('${l.id}','${k}',this.checked)"> ${k}</label>`).join("")}<br>Taxa do app acumulada: ${BRL(l.appSaldoAcumulado || 0)}</div>`).join("");
+  const el = document.getElementById("segredosStatus");
+  if (el) el.innerHTML = secretsStatus().map(s => `<div>${s.nome}: <b>${s.status}</b></div>`).join("");
+
+  document.getElementById("lojasMaster").innerHTML = db.lojas.map(l => `<div class="card"><b>${l.nome}</b> — /loja/${l.slug}<br><label style="display:inline-flex;gap:6px;align-items:center">Cor da loja <input type="color" value="${normalizarCor(l.corTema)}" style="width:44px;height:32px;padding:2px" onchange="trocarCorLoja('${l.id}',this.value)"> ${normalizarCor(l.corTema)}</label><br><label>Modo do Integrador <select style="width:auto;display:inline-block" onchange="trocarModoIntegrador('${l.id}',this.value)"><option value="nova aba" ${modoIntegrador(l) === "nova aba" ? "selected" : ""}>Nova aba (padrão)</option><option value="interno" ${modoIntegrador(l) === "interno" ? "selected" : ""}>Interno</option></select></label><br>Módulos: ${Object.entries(l.modulos || {}).map(([k, v]) => `<label style="display:inline-block;margin-right:10px"><input type="checkbox" style="width:auto" ${v ? "checked" : ""} onchange="toggleModulo('${l.id}','${k}',this.checked)"> ${k}</label>`).join("")}<br>Taxa do app acumulada: ${BRL(l.appSaldoAcumulado || 0)}</div>`).join("");
+  document.getElementById("intModo").value = modoIntegrador(loja);
   document.getElementById("intVaptId").value = loja.vaptvuptLojaId || "";
   document.getElementById("intIfood").value = loja.ifoodMerchantId || "";
   document.getElementById("intFrete").value = loja.modeloFrete || "por_km";
@@ -262,19 +421,63 @@ function renderMaster() {
   document.getElementById("intRepasse").value = loja.tipoRepasse || "integral";
   document.getElementById("intValorRepasse").value = loja.valorRepasse ?? 7;
 }
-window.toggleModulo = (lojaId, mod, on) => { const l = db.lojas.find(x => x.id === lojaId); l.modulos[mod] = on; salvar(); };
-window.salvarIntegracao = () => { loja.vaptvuptLojaId = document.getElementById("intVaptId").value; loja.ifoodMerchantId = document.getElementById("intIfood").value; loja.modeloFrete = document.getElementById("intFrete").value; loja.taxaBase = Number(document.getElementById("intTaxaBase").value); loja.valorKm = Number(document.getElementById("intValorKm").value); loja.tipoRepasse = document.getElementById("intRepasse").value; loja.valorRepasse = Number(document.getElementById("intValorRepasse").value); salvar(); alert("Integração salva para a loja atual."); };
-window.salvarLojaAdmin = () => { loja.exigeAprovacaoCaixa = document.getElementById("exigeAprov").checked; salvar(); alert("Configuração da loja salva."); };
+window.toggleModulo = (lojaId, mod, on) => { const l = db.lojas.find(x => x.id === lojaId); l.modulos[mod] = on; salvar(); salvarLojaFirestore(l); };
+window.trocarModoIntegrador = (lojaId, modo) => { const l = db.lojas.find(x => x.id === lojaId); if (!l) return; l.modoIntegrador = modoIntegrador({ modoIntegrador: modo }); if (l.id === loja.id) atualizarModoIntegrador(); salvar(); salvarLojaFirestore(l); };
+window.trocarCorLoja = (lojaId, cor) => { const l = db.lojas.find(x => x.id === lojaId); if (!l) return; l.corTema = normalizarCor(cor); if (l.id === loja.id) aplicarTema(l.corTema); salvar(); salvarLojaFirestore(l); };
+window.salvarIntegracao = () => { loja.modoIntegrador = modoIntegrador({ modoIntegrador: document.getElementById("intModo").value }); loja.vaptvuptLojaId = document.getElementById("intVaptId").value; loja.ifoodMerchantId = document.getElementById("intIfood").value; loja.modeloFrete = document.getElementById("intFrete").value; loja.taxaBase = Number(document.getElementById("intTaxaBase").value); loja.valorKm = Number(document.getElementById("intValorKm").value); loja.tipoRepasse = document.getElementById("intRepasse").value; loja.valorRepasse = Number(document.getElementById("intValorRepasse").value); salvar(); salvarLojaFirestore(loja); atualizarModoIntegrador(); alert("Integração salva para a loja atual."); };
+window.salvarLojaAdmin = () => { loja.exigeAprovacaoCaixa = document.getElementById("exigeAprov").checked; loja.modoIntegrador = modoIntegrador({ modoIntegrador: document.getElementById("modoIntegradorLoja")?.value }); loja.corTema = normalizarCor(document.getElementById("lojaCor")?.value || loja.corTema); aplicarTema(loja.corTema); salvar(); salvarLojaFirestore(loja); atualizarModoIntegrador(); alert("Configuração da loja salva (incluindo a cor e o modo do integrador)."); };
+// --- Cardápio: edição de produto (nome, preço, descrição e foto) -----------
+window.renderProdutosAdmin = () => {
+  const el = document.getElementById("listaProdutosAdmin"); if (!el) return;
+  const q = (document.getElementById("prodBusca")?.value || "").toLowerCase();
+  const lista = menuDaLoja().filter(p => !q || (p.nome + " " + p.desc).toLowerCase().includes(q)).slice(0, 12);
+  el.innerHTML = lista.map(p => `<div style="display:flex;gap:8px;align-items:center;margin:6px 0"><img src="${resolverImagemProduto(p)}" onerror="this.onerror=null;this.src='assets/burguer.svg'" style="width:48px;height:36px;object-fit:cover;border-radius:6px"><div style="flex:1"><b>${p.nome}</b><br><small>${p.cat} — ${p.preco.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</small></div><button class="cinza" onclick="selecionarProduto('${p.id}')">Editar foto</button></div>`).join("") || "<p>Nenhum produto encontrado.</p>";
+  const sel = document.getElementById("prodSel");
+  if (sel && !sel.options.length) { sel.innerHTML = menuDaLoja().map(p => `<option value="${p.id}">${p.nome}</option>`).join(""); carregarProdutoForm(); }
+};
+window.selecionarProduto = id => { document.getElementById("prodSel").value = id; carregarProdutoForm(); document.getElementById("prodSel").scrollIntoView({ behavior: "smooth", block: "center" }); };
+window.carregarProdutoForm = () => {
+  const id = document.getElementById("prodSel").value; const p = menuDaLoja().find(x => x.id === id); if (!p) return;
+  document.getElementById("prodNome").value = p.nome; document.getElementById("prodPreco").value = p.preco; document.getElementById("prodDesc").value = p.desc || "";
+  document.getElementById("prodImagemUrl").value = p.imagem || ""; window._prodImagemDataUrl = ""; previewProduto();
+};
+window.previewProduto = () => {
+  const src = window._prodImagemDataUrl || document.getElementById("prodImagemUrl").value.trim();
+  const img = document.getElementById("prodImagemPreview");
+  if (src) { img.src = src; img.style.display = "block"; } else { img.style.display = "none"; }
+  document.getElementById("prodImagemAviso").textContent = "";
+};
+document.getElementById("prodImagemArquivo").addEventListener("change", e => {
+  const f = e.target.files && e.target.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => { window._prodImagemDataUrl = String(r.result || ""); const v = validarImagemDataUrl(window._prodImagemDataUrl); document.getElementById("prodImagemAviso").textContent = v.aviso; document.getElementById("prodImagemUrl").value = ""; previewProduto(); };
+  r.readAsDataURL(f);
+});
+window.salvarProduto = () => {
+  const id = document.getElementById("prodSel").value; const base = MENU.find(x => x.id === id); if (!base) return alert("Escolha um produto.");
+  const imagem = window._prodImagemDataUrl || document.getElementById("prodImagemUrl").value.trim() || base.imagem;
+  const v = validarImagemDataUrl(window._prodImagemDataUrl || "");
+  if (!v.ok) { document.getElementById("prodImagemAviso").textContent = v.aviso; return; }
+  loja.produtos = loja.produtos || {};
+  loja.produtos[id] = { nome: document.getElementById("prodNome").value.trim() || base.nome, preco: Number(document.getElementById("prodPreco").value || base.preco), desc: document.getElementById("prodDesc").value, imagem };
+  document.getElementById("prodImagemAviso").textContent = v.aviso || "Foto salva para este produto.";
+  salvar(); salvarLojaFirestore(loja); renderProdutosAdmin(); alert("Produto salvo. A foto nova já aparece no PDV e no cardápio público desta loja.");
+};
 function renderAll() { renderLojaSel(); renderMenu(); renderCarrinho(); renderPedidos(); renderCaixa(); renderGarcons(); renderMaster(); }
-if (FIREBASE) {
-  // Sincronização em tempo real: caixa, cozinha e entregador veem os mesmos pedidos.
-  fb.onSnapshot(fb.collection(fb.db, "pedidos"), snap => { db.pedidos = snap.docs.map(d => ({ id: d.id, ...d.data() })); renderPedidos(); renderCaixa(); });
-  fb.onSnapshot(fb.collection(fb.db, "lojas"), snap => { if (snap.docs.length) { db.lojas = snap.docs.map(d => ({ id: d.id, ...d.data() })); loja = db.lojas.find(l => l.id === loja.id) || db.lojas[0]; renderLojaSel(); renderMaster(); } });
+// Boot com login: sem sessão, só a tela de login aparece (pedidos, caixa,
+// cozinha, Admin Master e Admin da Loja ficam escondidos). A sincronização
+// do Firebase só inicia depois do login (iniciarFirebase()).
+if (sessao) {
+  if (sessao.type === "loja") loja = db.lojas.find(l => l.id === sessao.lojaId) || db.lojas[0];
+  else if (paramsLoja) loja = db.lojas.find(l => l.slug === paramsLoja) || db.lojas[0];
+  mostrarApp();
+} else {
+  if (paramsLoja) loja = db.lojas.find(l => l.slug === paramsLoja) || db.lojas[0];
+  mostrarLogin();
 }
-renderAll();
 // Atualização em tempo real no modo DEMO (mesmo navegador, várias abas)
 window.addEventListener("storage", () => { db = loadDemo(); loja = db.lojas.find(l => l.id === loja.id) || db.lojas[0]; renderAll(); });
-setInterval(() => { if (!FIREBASE) { db = loadDemo(); renderPedidos(); renderCaixa(); } }, 5000);
+setInterval(() => { if (!FIREBASE && sessao) { db = loadDemo(); renderPedidos(); renderCaixa(); } }, 5000);
 </script>
 </body>
 </html>

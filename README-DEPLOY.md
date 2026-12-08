@@ -1,5 +1,20 @@
 # PDV Bacon Delivery — Versão Completa para o Vercel
 
+> ⚠️ **SEGURANÇA — LEIA ANTES DE DIVULGAR QUALQUER LINK (correção 08/12/2026)**
+> A versão anterior deixava o PDV, o Admin Master e a integração do Firebase
+> abertos para qualquer pessoa com o link. **Não compartilhe o link antigo
+> publicamente.** Depois desta correção:
+> - **Cardápio digital é público** (sem login) — pode divulgar.
+> - **PDV (`/loja/:slug`) exige login da loja** (usuarioLogin + senha).
+> - **Admin Master (`/admin.html`) exige login Master** (Firebase Auth, ou PIN
+>   de teste só para testar — ver abaixo).
+> - **Admin da Loja** só aparece depois do login da loja ou do Master.
+> - **Credenciais nunca aparecem na tela**: só "configurada / não configurada".
+> Para aplicar a correção: faça commit + push no GitHub e aguarde o redeploy
+> no Vercel. O link antigo continua o mesmo endereço, mas agora abre a tela
+> de login em vez do PDV.
+
+
 App web HTML5 multiloja, com sincronização em tempo real via Firebase Firestore.
 Segue a mesma stack do VaptVupt: **HTML + Firestore + funções serverless (`/api/*`)**.
 
@@ -11,18 +26,137 @@ Segue a mesma stack do VaptVupt: **HTML + Firestore + funções serverless (`/ap
 
 | Arquivo / pasta | O que é |
 |---|---|
-| `index.html` | PDV completo: PDV (balcão/mesa/delivery), Mesas, Cozinha, Caixa, Garçons, Integrador, Admin Master, Admin da Loja |
-| `cardapio.html` | Cardápio digital público do cliente — `cardapio.html?loja=bacondelivery` (ou `/loja/bacondelivery`) |
+| `index.html` | PDV da equipe — **exige login da loja**. PDV (balcão/mesa/delivery), Mesas, Cozinha, Caixa, Garçons, Integrador, Admin da Loja (Admin Master só com login Master) |
+| `admin.html` | **Admin Master — login Master obrigatório** (Firebase Auth ou PIN de teste). Criar lojas e logins, ligar/desligar módulos, integração VaptVupt |
+| `js/auth.js` | Login da loja, login Master, sessão em `sessionStorage`, status de segredos (só flags) |
+| `js/master-pin.js` | PIN Master de teste — **vazio no repositório**. Preencha só localmente para testar; nunca commite um PIN real |
+| `cardapio.html` | Cardápio digital público do cliente — `cardapio.html?loja=bacondelivery` (ou `/cardapio/bacondelivery`) |
 | `entregador.html` | App do entregador: login telefone + PIN, aceitar/recusar, confirmar com código |
-| `js/menu.js` | Cardápio real da Bacon Delivery: **89 itens, 9 categorias, preços do WhatsMenu** |
-| `js/core.js` | Regras puras: frete, repasse, taxa do app, caixa, comissão, leitura de pedido colado |
+| `js/menu.js` | Cardápio real da Bacon Delivery: **89 itens, 9 categorias, preços do WhatsMenu** — cada produto tem `imagem` (foto) e `img` (fallback) |
+| `js/tema.js` | Cor da loja → tons por módulo + fotos do cardápio (`gerarTema`, `aplicarTema`, `resolverImagemProduto`, `cardapioDaLoja`) |
+| `js/core.js` | Regras puras: frete, repasse, taxa do app, caixa, comissão, leitura de pedido colado, links do VaptVupt e `modoIntegrador` (interno / nova aba) |
 | `js/demo.js` | Banco DEMO em `localStorage` (quando o Firebase ainda não está configurado) |
 | `firebase-config.js` | **PLACEHOLDERS apenas** — preencha com os dados do seu projeto Firebase |
 | `api/ifood-polling.js` | Função serverless do iFood (placeholder com TODO) — `GET /api/ifood-polling?loja=ID` |
 | `api/whatsapp-webhook.js` | Função serverless do webhook WhatsApp/Evolution + Gemini (placeholder) |
-| `vercel.json` | Config do Vercel: rotas `/loja/:slug` → cardápio, `/entregador/:slug` → entregador, `/api/*` → funções |
+| `vercel.json` | Config do Vercel: rotas `/loja/:slug` → PDV (login da loja), `/cardapio/:slug` → cardápio público, `/entregador/:slug` → entregador, `/admin` → Admin Master, `/api/*` → funções |
 | `assets/` | Imagens placeholder locais em SVG (burguer, dog, batata, bebida, combo, espetinho, jantinha, logo) — troque pelas fotos reais dos pratos quando tiver |
 | `package.json` | Scripts de teste (`npm test`) |
+
+## Fotos do cardápio — como trocar as fotos dos pratos
+
+Hoje o cardápio usa 8 placeholders em SVG em `assets/` (burguer, dog, batata,
+bebida, combo, espetinho, jantinha, logo). Eles continuam como fallback: se um
+produto ficar sem foto, aparece o desenho da categoria dele.
+
+**Jeito 1 — trocar o arquivo (recomendado para loja real):**
+1. Coloque a foto real em `assets/` com o **mesmo nome** do placeholder
+   (ex.: a foto do hambúrguer como `assets/burguer.jpg` — apague o SVG ou
+   mude o campo `imagem` do produto para o nome novo).
+2. Ou, no Admin da Loja → **Cardápio — fotos dos produtos**, escolha o produto
+   e escreva só o nome do arquivo no campo de imagem (ex.: `bacon.jpg` — o
+   sistema procura em `assets/`).
+3. Commit + deploy no Vercel. A foto aparece no PDV e no cardápio público.
+
+**Jeito 2 — colar a URL da foto:**
+No mesmo formulário, cole a URL completa (`https://...`) no campo de imagem.
+Vale para foto já hospedada (site, Drive público, etc.).
+
+**Jeito 3 — enviar a foto do aparelho (só para teste):**
+No formulário, use **"enviar foto do aparelho"**. A foto fica salva como
+data URL no documento da loja (Firestore/modo DEMO). Funciona, mas foto
+grande (acima de ~300 KB) deixa o documento pesado — o formulário avisa.
+Para loja real, prefira o Jeito 1.
+
+**Onde a foto aparece:** nos cartões do PDV (`index.html`) e no cardápio
+digital público (`cardapio.html`), com fallback automático para o placeholder
+se a foto não carregar.
+
+## Cor da loja — um tom por módulo
+
+Cada loja tem uma `corTema` (a cor que já existia no modelo VaptVupt). A
+Bacon Delivery mantém a cor atual, rosa `#e11d48`.
+
+**Como definir/trocar a cor:**
+- **Admin Master** (`/admin.html`): ao criar a loja, escolha a cor no seletor
+  (ou digite o hex, ex.: `#16a34a`); na lista de lojas, troque a cor de cada
+  loja pelo seletor ao lado do nome.
+- **Admin da Loja** (aba no PDV): campo **Cor da loja**, com seletor + hex e
+  uma prévia dos 4 tons. Salve com o botão **Salvar** da aba.
+- A cor fica salva no documento da loja (Firestore / modo DEMO) e é aplicada
+  ao abrir a loja (`?loja=slug`) em todas as páginas: PDV, cardápio público,
+  app do entregador e Admin Master.
+
+**Os 4 tons (derivados da cor da loja, em `js/tema.js`):**
+
+| Tom | Como é feito | Onde é usado |
+|---|---|---|
+| Módulo 1 — `--cor-modulo-1` | a cor base, mais forte | PDV, Admin Master, cabeçalho do cardápio |
+| Módulo 2 — `--cor-modulo-2` | base + 35% branco (mais fraco) | Mesas / Garçom, Garçons e comissões, Admin da Loja, app do entregador |
+| Módulo 3 — `--cor-modulo-3` | base + 65% branco (ainda mais fraco) | Cozinha, Integrador VaptVupt |
+| Módulo 4 — `--cor-modulo-4` | base + 88% branco (quase branco) | Caixa / Loja |
+
+Exemplo do André: loja verde (`#16a34a`) → PDV verde forte, Mesas verde
+fraco, Cozinha verde mais fraco, Caixa verde quase branco. O texto sobre cada
+tom é escolhido automaticamente (claro sobre tom forte, escuro sobre tom pálido).
+
+## Integrador VaptVupt — interno OU nova aba (escolha por loja)
+
+O modo do integrador é uma escolha **por loja**, feita pelo Admin Master na
+contratação — e pode ser trocada depois, no Admin Master ou no Admin da Loja.
+O campo é `modoIntegrador` no documento da loja (`"nova aba"` ou `"interno"`).
+
+- **Nova aba (padrão):** no módulo **Integrador VaptVupt** há um botão grande
+  **"Abrir VaptVupt ↗"** que abre `https://vaptvupt-six.vercel.app/` em
+  **nova aba**, já com a loja: `?loja=ID_DA_LOJA` — o ID configurado no Admin
+  Master (`vaptvuptLojaId`), ou o ID da loja quando não há ID configurado.
+  Lá dentro ficam o painel da loja, a importação por WhatsApp/WhatsDelivery,
+  o iFood e os entregadores do VaptVupt.
+- **Interno:** o VaptVupt vira um módulo **embutido no PDV** — a importação
+  colando o texto do pedido (WhatsApp / WhatsDelivery / Anota Aí) e o botão
+  de sincronizar o iFood ficam dentro da aba Integrador, sem sair do
+  PedePronto. O botão “Abrir VaptVupt” some nesse modo.
+
+**A importação colando o texto funciona nos dois modos** — é o fallback
+dentro do PDV. O que muda é só onde fica o painel completo do VaptVupt.
+
+**Entregadores:** os entregadores usam o **app/APK do VaptVupt**. No app do
+entregador e no Admin da Loja há um botão **"Abrir app do entregador
+(VaptVupt) ↗"** que abre
+`https://vaptvupt-six.vercel.app/entregador.html?loja=ID_DA_LOJA` em nova
+aba, com o mesmo login (telefone + PIN). A página do entregador do PedePronto
+continua funcionando igual, para teste.
+
+**Como escolher o modo:** Admin Master (`/admin.html`) → cartão
+“Integração VaptVupt” ou na lista de lojas, campo **Modo do Integrador**;
+ou no PDV, Admin da Loja → **Modo do Integrador VaptVupt**. Salve e a aba
+Integrador muda na hora (sem redeploy).
+
+### Vender o VaptVupt separadamente (avulso) — não interfere no PedePronto
+
+Sim: o VaptVupt continua sendo vendido sozinho, **como era antes**,
+integrador + entregador, sem o PedePronto — e isso **não interfere** em nada
+no PedePronto.
+
+- **Produto avulso:** VaptVupt em
+  `https://vaptvupt-six.vercel.app/` — repositório
+  `https://github.com/escrittor-cloud/Vapt-vupt` — com o **projeto Firebase
+  próprio dele** e as coleções dele (`lojas`, `pedidos`, `entregadores`,
+  `pagamentos_entregadores`). Ele continua funcionando sozinho, com o
+  próprio deploy dele no Vercel.
+- **PedePronto:** só **aponta** para o VaptVupt (link com `?loja=ID`) e/ou
+  importa pedidos dele colando o texto. Não mexe no banco, no deploy nem nas
+  credenciais do VaptVupt, e o VaptVupt não mexe no banco do PedePronto.
+- **Combinações possíveis na contratação (Admin Master):**
+  - só o **VaptVupt** (integrador + entregador) — sem PedePronto;
+  - só o **PedePronto** (PDV, mesa, caixa, cardápio) — sem VaptVupt;
+  - **os dois juntos** — PedePronto + VaptVupt, com o integrador em nova aba
+    ou interno, e o entregador direto ou via integrador.
+- **Link avulso por loja:** no Admin Master, em “Links de cada loja”, o
+  link `https://vaptvupt-six.vercel.app/?loja=ID_DA_LOJA` é o link para
+  vender/entregar o VaptVupt sozinho. É o mesmo link que o botão “Abrir
+  VaptVupt” usa quando o modo é “nova aba” — vender avulso é só passar esse
+  link, sem ligar o PedePronto para aquela loja.
 
 ## Fluxos
 
@@ -30,13 +164,14 @@ Segue a mesma stack do VaptVupt: **HTML + Firestore + funções serverless (`/ap
 - **Mesa:** garçom lança, pedido vai para caixa e cozinha. Comissão % do garçom calculada sobre as vendas finalizadas do dia.
 - **Delivery / cardápio digital:** cliente pede no link público, entra no caixa, vai para a cozinha, depois para o integrador/entregador. Pode ir direto para o entregador.
 - **Aprovação:** o Admin da Loja liga/desliga "exigir aprovação no caixa". Ligado = pedido fica `aguardando_aprovacao`; desligado = imprime direto no caixa e na cozinha.
-- **Outras plataformas (iFood, WhatsDelivery, Anota Aí):** entram pelo Integrador (colar texto ou polling do iFood), voltam ao PDV aguardando finalização e vão para o motoboy.
+- **Outras plataformas (iFood, WhatsDelivery, Anota Aí):** entram pelo Integrador (colar texto ou polling do iFood), voltam ao PDV aguardando finalização e vão para o motoboy. Com o integrador em modo **"nova aba"**, entram pelo VaptVupt em outra aba; em modo **"interno"**, entram colando o texto dentro do PDV.
+- **Entregador direto (sem integrador):** escolha do Admin Master na contratação — com o módulo Integrador desligado e o Entregador ligado, o pedido pronto vai direto para o entregador VaptVupt (`disponivel` → aceitar → `em_rota` → `entregue`), sem passar pelo integrador. Vender o VaptVupt avulso (só integrador + entregador) não interfere no PedePronto — ver “Vender o VaptVupt separadamente” acima.
 - **Entregador:** `disponivel` → `aguardando_aceite` → `em_rota` → `entregue` (com código de confirmação do cliente). Repasse calculado por frete (por km ou faixas) e regra integral/fixo/porcentagem.
 - **Caixa:** abertura com fundo de troco, sangria, suprimento, despesa, esperado na gaveta = fundo + vendas em dinheiro + suprimentos − sangrias − despesas, fechamento com contado × esperado (sobra/falta) e histórico.
 
 ## Coleções no Firestore (mesmas do VaptVupt)
 
-- `lojas` — nome, slug, usuarioLogin, senhaLogin, ifoodMerchantId, appTipoCobranca, appValorCobranca, appDiaVencimento, permiteCadastroMotoboy, appSaldoAcumulado, modeloFrete, taxaBase, valorKm, tipoRepasse, valorRepasse, exigeAprovacaoCaixa, modulos, garcons, mesas
+- `lojas` — nome, slug, usuarioLogin, senhaLogin, ifoodMerchantId, appTipoCobranca, appValorCobranca, appDiaVencimento, permiteCadastroMotoboy, appSaldoAcumulado, modeloFrete, taxaBase, valorKm, tipoRepasse, valorRepasse, exigeAprovacaoCaixa, modulos, garcons, mesas, corTema, vaptvuptLojaId, modoIntegrador ("nova aba" ou "interno")
 - `pedidos` — origem (balcao/mesa/delivery/cardapio/whatsapp/whatsdelivery/anotaai/ifood/manual), cliente, clienteTelefone, endereco, distanciaKm, valorPedido, taxa, valorMotoboy, comissaoApp, itens, status (aguardando_aprovacao, na_cozinha, pronto, disponivel, aguardando_aceite, em_rota, entregue, cancelado), codigoConfirmacao, mesa, garcomId, motoboyId
 - `entregadores` — nome, telefone, pin, lojaId, vinculadoLoja, saldo, entregasConcluidas
 - `pagamentos_entregadores` — acertos com motoboys
@@ -67,6 +202,29 @@ Enquanto estiver com placeholders, o app abre em **modo DEMO** com aviso visíve
 > Nunca cole chaves reais em um repositório público. Se o repositório for público,
 > preencha o arquivo só na sua máquina antes do deploy, ou use variáveis de ambiente.
 
+
+### 2b. Criar o login Master (Firebase Auth) — obrigatório antes de lojas reais
+1. No console do Firebase, projeto `pedeprontopdv`: **Build > Authentication >
+   Sign-in method** → ative **E-mail/senha**.
+2. **Authentication > Users > Adicionar usuário** → crie o seu e-mail + senha
+   de Master. É com ele que você entra em `/admin.html`.
+3. Guarde essa senha fora do repositório. Ela nunca vai para o código.
+
+**PIN Master de teste (só para testar, sem Auth):**
+1. Edite `js/master-pin.js` **na sua máquina** e coloque um PIN, ex.: `123456`.
+2. **Não faça commit** desse valor — o arquivo está no `.gitignore`.
+3. Entre em `/admin.html` com o PIN. Antes de qualquer loja real, apague o PIN
+   e passe a usar só o Firebase Auth.
+
+### 2c. Criar / trocar o login da loja
+- **Loja nova:** no Admin Master (`/admin.html`), preencha nome, slug,
+  **usuário de login** e **senha de login** da loja. Sem senha, ninguém entra
+  no PDV dela.
+- **Bacon Delivery (teste):** usuário `bacondelivery` / senha `123456`.
+  **Troque essa senha no Admin Master antes de usar em loja real.**
+- A equipe da loja entra em `/loja/bacondelivery` com esse usuário + senha.
+  A sessão dura só até fechar a aba (sessionStorage) e o botão **Sair** limpa.
+
 ### 3. Subir no GitHub (opcional, recomendado)
 ```bash
 git init
@@ -88,10 +246,13 @@ git push -u origin main
 2. **Deploy**.
 
 O Vercel vai gerar um endereço como `https://pdv-bacon-delivery.vercel.app`.
-Links por loja (sem nada fixo no código):
-- PDV: `https://SEU-DOMINIO/`
-- Cardápio: `https://SEU-DOMINIO/loja/bacondelivery`
-- Entregador: `https://SEU-DOMINIO/entregador/bacondelivery`
+Links por loja (sem nada fixo no código) — **quem recebe cada um**:
+| Link | Quem recebe | Login |
+|---|---|---|
+| PDV da loja: `https://SEU-DOMINIO/loja/bacondelivery` | Só a equipe da loja | Sim — usuário + senha da loja |
+| Cardápio público: `https://SEU-DOMINIO/cardapio.html?loja=bacondelivery` (ou `/cardapio/bacondelivery`) | Clientes — pode divulgar | Não |
+| Entregador: `https://SEU-DOMINIO/entregador/bacondelivery` | Só os motoboys da loja | Sim — telefone + PIN |
+| Admin Master: `https://SEU-DOMINIO/admin.html` | **Só você** — nunca divulgue | Sim — Firebase Auth (ou PIN de teste) |
 
 ### 5. Variáveis de ambiente no Vercel (só quando for ligar as integrações)
 Em **Project > Settings > Environment Variables**, adicione:
@@ -101,7 +262,7 @@ Em **Project > Settings > Environment Variables**, adicione:
 Depois de adicionar, faça **Redeploy**. Sem essas variáveis, as funções `/api/*` respondem 501 explicando o que falta — o PDV continua funcionando com importação manual.
 
 ### 6. Testar em 1–2 lojas
-1. Abra o PDV, crie/confira a loja **Bacon Delivery** no Admin Master.
+1. Abra o PDV e entre com o login da loja **Bacon Delivery** (usuário `bacondelivery` / senha de teste `123456` — troque antes de loja real) ou com o login Master em `/admin.html` para criar/confirir a loja.
 2. Faça um pedido de balcão, um de mesa com garçom e um delivery pelo cardápio.
 3. Confira a cozinha, o caixa (abrir → sangria → fechar) e o entregador (login de teste no modo DEMO: telefone `(48) 99999-0001`, PIN `1234`).
 4. Só depois, preencha o iFood Merchant ID da loja no Admin Master e teste o polling.
@@ -112,12 +273,28 @@ Sim — sem mexer na estrutura:
 - **Domínio:** o domínio é só um endereço apontando para a hospedagem. No Vercel: **Settings > Domains > Add**. Para um domínio próprio, aponte o DNS para o Vercel (o painel mostra os registros). Para sair do Vercel, aponte o DNS para a nova hospedagem.
 - **Hospedagem:** o projeto é HTML estático + funções serverless. Para mudar, suba a mesma pasta na nova hospedagem (Netlify, Cloudflare Pages, etc.) e recrie as variáveis de ambiente e as funções `/api/*` no formato da nova plataforma.
 - **Dados:** ficam no Firebase, que é independente da hospedagem. Trocar de host ou domínio **não apaga lojas, pedidos nem entregadores**.
-- **Links das lojas:** usam `?loja=slug` / `/loja/slug`, sem domínio fixo — continuam valendo no novo endereço.
+- **Links das lojas:** usam `?loja=slug` / `/loja/slug` (PDV) e `/cardapio/slug` (cardápio), sem domínio fixo — continuam valendo no novo endereço.
 
 ## Limitações conhecidas
 
 - **Modo DEMO:** sem Firebase, os dados ficam só no navegador/aba (localStorage). Caixa, cozinha e entregador só sincronizam no mesmo aparelho.
 - **iFood / Gemini:** as funções em `api/` são placeholders com TODOs. O polling real do iFood e a leitura por IA do WhatsApp precisam das credenciais acima e da implementação do OAuth/eventos (o esqueleto e os comentários já indicam os passos, espelhando o VaptVupt).
 - **Impressão:** usa `window.print()` (impressora do navegador). Impressora térmica dedicada (ESC/POS) precisa de um driver/serviço local — fora do escopo desta versão.
-- **Login/senhas:** o campo `senhaLogin` da loja existe no modelo (como no VaptVupt), mas esta versão não impõe autenticação nas telas — adicione Firebase Auth antes de expor o Admin Master em produção.
-- **Fotos:** as imagens em `assets/` são placeholders em SVG. Substitua por fotos reais dos pratos com o mesmo nome de arquivo.
+- **Login/senhas (corrigido 08/12/2026):** o PDV agora exige login da loja e o
+  Admin Master exige login Master (Firebase Auth ou PIN de teste). **Limite
+  restante:** a senha da loja fica guardada no documento da loja (como no
+  VaptVupt) e as regras do Firestore em modo de teste permitem leitura/escrita
+  livre — ou seja, o portão é na tela, não no banco. Antes de lojas reais:
+  (1) crie o usuário Master no Firebase Auth, (2) troque a senha de teste da
+  loja (`bacondelivery` / `123456`), (3) restrinja as regras do Firestore com
+  autenticação. Sem isso, quem souber mexer no Firestore ainda pode ler os
+  dados — por isso o modo de teste vale só para testar.
+- **Fotos:** as imagens em `assets/` são placeholders em SVG. Cada produto tem
+  o campo `imagem` (ver "Fotos do cardápio" acima). Foto enviada pelo
+  formulário fica como data URL — acima de ~300 KB, prefira arquivo em
+  `assets/`. Produto novo criado só no Admin da Loja com categoria que não
+  existe no cardápio base aparece no PDV, mas não no cardápio público (que
+  lista as 9 categorias do MENU).
+- **Cor da loja:** a cor é aplicada por variáveis CSS (`--cor-modulo-1` a
+  `--cor-modulo-4`) em todas as páginas. Se a cor for inválida, volta para a
+  padrão `#e11d48` (rosa da Bacon).
