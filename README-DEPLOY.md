@@ -22,6 +22,36 @@ Segue a mesma stack do VaptVupt: **HTML + Firestore + funções serverless (`/ap
 > publicado no Vercel hoje e mudado de hospedagem/domínio depois sem alterar
 > as telas nem a estrutura — ver a seção "Trocar de hospedagem ou domínio" no fim.
 
+## Loja Modelo — treino sem tocar na Bacon Delivery (08/12/2026)
+
+A **Bacon Delivery é uma loja real e futura cliente** — por isso o treino
+não é feito nela. Existe uma segunda loja de seed, a **Loja Modelo**
+(slug `loja_modelo`, cor azul `#2563eb`, para não confundir com o rosa
+`#e11d48` da Bacon), com o **mesmo cardápio completo da Bacon copiado**:
+os 89 itens são o MENU global compartilhado em `js/menu.js`, e cada loja
+o recebe via `cardapioDaLoja(MENU, loja)` — nada é duplicado. Mesmas
+12 mesas, mesmo garçom, todos os módulos ligados, modo do integrador
+"nova aba" (padrão).
+
+| Link | Para quê | Login |
+|---|---|---|
+| PDV: `/loja/loja_modelo` | Treino da equipe (balcão, mesa, delivery, caixa) | Sim — usuário `loja_modelo` / senha de teste `123456` |
+| Cardápio público: `/cardapio/loja_modelo` | Treino de pedido pelo cardápio | Não |
+| Entregador: `/entregador/loja_modelo` | Treino do motoboy | Sim — telefone `(48) 99999-0002`, PIN `1234` (DEMO) |
+| Admin Master: `/admin.html` | Criar/editar lojas | Sim — Firebase Auth (ou PIN de teste) |
+
+**Use a Loja Modelo para:** lançar pedidos de balcão, mesa com garçom e
+delivery, errar de propósito (sangria, fechamento com diferença, cancelamento),
+trocar o modo do integrador de nova aba para interno — tudo sem sujar
+pedidos, caixa ou clientes da Bacon Delivery.
+
+**No Firebase (site já no ar):** o seed só vale para DEMO/local novo.
+Se o Firestore já tem só a Bacon, crie a Loja Modelo uma vez no
+**Admin Master > Criar loja**, com nome `Loja Modelo`, slug
+`loja_modelo`, usuário de login `loja_modelo` e senha `123456` (teste —
+troque antes de virar loja real). Depois disso ela aparece nos links
+acima, com o cardápio da Bacon, e a Bacon continua intocada.
+
 ## O que vem neste projeto
 
 | Arquivo / pasta | O que é |
@@ -222,6 +252,8 @@ Enquanto estiver com placeholders, o app abre em **modo DEMO** com aviso visíve
   no PDV dela.
 - **Bacon Delivery (teste):** usuário `bacondelivery` / senha `123456`.
   **Troque essa senha no Admin Master antes de usar em loja real.**
+- **Loja Modelo (treino):** usuário `loja_modelo` / senha `123456` (teste).
+  Use-a para treinar — a Bacon fica intocada. Ver seção "Loja Modelo" acima.
 - A equipe da loja entra em `/loja/bacondelivery` com esse usuário + senha.
   A sessão dura só até fechar a aba (sessionStorage) e o botão **Sair** limpa.
 

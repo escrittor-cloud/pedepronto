@@ -1,5 +1,6 @@
-import { calcFrete, calcRepasse, calcComissaoApp, calcCaixaEsperado, calcFechamento, parseOrderText, seedStore, novoPedido } from "./js/core.js";
+import { calcFrete, calcRepasse, calcComissaoApp, calcCaixaEsperado, calcFechamento, parseOrderText, seedStore, seedModeloStore, novoPedido, linkVaptVupt, linkVaptVuptEntregador, modoIntegrador, descricaoModoIntegrador } from "./js/core.js";
 import { MENU } from "./js/menu.js";
+import { gerarTema, normalizarCor, clarear, corTextoSobre, resolverImagemProduto, cardapioDaLoja, validarImagemDataUrl, COR_PADRAO } from "./js/tema.js";
 import assert from "node:assert";
 assert.equal(MENU.length, 89, "cardápio deve ter 89 itens");
 assert.equal(calcFrete({ distanciaKm: 4 }), 11);
@@ -11,4 +12,61 @@ const p = parseOrderText("Cliente: Maria\n(48) 99999-1234\nRua Teste, 123\n2x DO
 assert.equal(p.itens.length, 1); assert.equal(p.itens[0].qtd, 2);
 assert.equal(seedStore().mesas.length, 12);
 assert.equal(novoPedido({ itens: [{ preco: 28, qtd: 2 }] }).valorPedido, 56);
-console.log("OK — todos os testes passaram (menu 89 itens, frete, repasse, caixa, parser, seed).");
+// --- Tema: cor da loja -> tons por módulo ---
+assert.equal(normalizarCor("#16a34a"), "#16a34a");
+assert.equal(normalizarCor("16a34a"), "#16a34a");
+assert.equal(normalizarCor("verde"), COR_PADRAO, "cor inválida volta para a padrão");
+assert.equal(normalizarCor(""), COR_PADRAO);
+const verde = gerarTema("#16a34a");
+assert.equal(verde.modulo1, "#16a34a", "módulo 1 é a cor base (mais forte)");
+assert.equal(verde.modulo2, clarear("#16a34a", 0.35));
+assert.equal(verde.modulo3, clarear("#16a34a", 0.65));
+assert.equal(verde.modulo4, clarear("#16a34a", 0.88));
+assert.ok(verde.modulo4 !== verde.modulo1 && verde.modulo4 > verde.modulo1, "módulo 4 é o tom mais claro (quase branco)");
+assert.equal(corTextoSobre("#16a34a"), "#ffffff");
+assert.equal(corTextoSobre(verde.modulo4), "#1f2937", "texto escuro sobre o tom quase branco");
+assert.equal(gerarTema("#e11d48").modulo1, "#e11d48", "Bacon mantém a cor atual");
+// --- Fotos: imagem por produto, com fallback ---
+assert.equal(MENU.filter(p => p.imagem).length, 89, "todos os 89 produtos têm campo imagem");
+assert.equal(resolverImagemProduto(MENU[0]), MENU[0].imagem);
+assert.equal(resolverImagemProduto({ cat: "Porções" }), "assets/batata.svg", "sem imagem usa o placeholder da categoria");
+assert.equal(resolverImagemProduto({ imagem: "bacon.jpg" }), "assets/bacon.jpg", "só o nome do arquivo vira assets/");
+assert.equal(resolverImagemProduto({ imagem: "https://exemplo.com/foto.jpg" }), "https://exemplo.com/foto.jpg");
+assert.equal(resolverImagemProduto({ imagem: "data:image/jpeg;base64,AAA" }), "data:image/jpeg;base64,AAA");
+const lojaTeste = { produtos: { "burg-bacon": { imagem: "assets/bacon-real.jpg", preco: 35.00 } } };
+const merged = cardapioDaLoja(MENU, lojaTeste);
+assert.equal(merged.find(p => p.id === "burg-bacon").imagem, "assets/bacon-real.jpg");
+assert.equal(merged.find(p => p.id === "burg-bacon").preco, 35.00);
+assert.equal(merged.length, 89, "override não duplica produto");
+assert.equal(MENU.find(p => p.id === "burg-bacon").imagem, "assets/burguer.svg", "MENU original não é alterado");
+assert.equal(validarImagemDataUrl("data:image/jpeg;base64," + "A".repeat(400 * 1024)).aviso.length > 0, true, "foto gigante avisa para usar assets/");
+assert.equal(seedStore().corTema, "#e11d48", "loja nova nasce com a cor da Bacon");
+// --- VaptVupt: abre em nova aba, com a loja no link ---
+assert.equal(linkVaptVupt({ id: "bacondelivery", vaptvuptLojaId: "loja-vapt-1" }), "https://vaptvupt-six.vercel.app/?loja=loja-vapt-1", "usa o ID do VaptVupt configurado no Admin Master");
+assert.equal(linkVaptVupt({ id: "bacondelivery" }), "https://vaptvupt-six.vercel.app/?loja=bacondelivery", "sem ID configurado, usa o ID da loja");
+assert.equal(linkVaptVuptEntregador({ id: "bacondelivery" }), "https://vaptvupt-six.vercel.app/entregador.html?loja=bacondelivery");
+// --- Modo do Integrador: interno OU nova aba, por loja (padrão: nova aba) ---
+assert.equal(modoIntegrador({}), "nova aba", "sem modo definido, o padrão é nova aba");
+assert.equal(modoIntegrador(seedStore()), "nova aba", "loja nova nasce em nova aba");
+assert.equal(modoIntegrador({ modoIntegrador: "interno" }), "interno");
+assert.equal(modoIntegrador({ modoIntegrador: "INTERNO" }), "interno", "aceita maiúsculas");
+assert.equal(modoIntegrador({ modoIntegrador: "qualquer-coisa" }), "nova aba", "modo inválido volta para nova aba");
+assert.ok(descricaoModoIntegrador({ modoIntegrador: "interno" }).startsWith("Interno"));
+assert.ok(descricaoModoIntegrador({}).startsWith("Nova aba"));
+assert.equal(seedStore().modoIntegrador, "nova aba");
+console.log("OK — todos os testes passaram (menu 89 itens, frete, repasse, caixa, parser, seed, tema por módulo, fotos e links do VaptVupt).");
+// --- Loja Modelo: treino com o cardápio da Bacon, sem tocar na loja real ---
+const modelo = seedModeloStore();
+assert.equal(modelo.slug, "loja_modelo", "slug da Loja Modelo é loja_modelo");
+assert.equal(modelo.id, "loja_modelo");
+assert.equal(modelo.nome, "Loja Modelo");
+assert.equal(modelo.usuarioLogin, "loja_modelo");
+assert.equal(modelo.mesas.length, 12, "Loja Modelo tem as mesmas 12 mesas");
+assert.equal(modelo.modoIntegrador, "nova aba", "Loja Modelo nasce em nova aba");
+assert.equal(modelo.corTema, "#2563eb", "Loja Modelo é azul, diferente do rosa da Bacon");
+assert.equal(modelo.modulos.cardapio, true, "Loja Modelo tem todos os módulos ligados");
+assert.notEqual(modelo.corTema, seedStore().corTema, "cores diferentes para não confundir treino e loja real");
+assert.equal(MENU.length, 89, "cardápio compartilhado continua com 89 itens (não duplicado)");
+// O menu da Loja Modelo é o mesmo MENU global, via cardapioDaLoja:
+assert.equal(cardapioDaLoja(MENU, modelo).length, 89, "Loja Modelo recebe o cardápio completo da Bacon via cardapioDaLoja");
+console.log("OK — Loja Modelo: slug loja_modelo, 12 mesas, modo nova aba, cardápio de 89 itens compartilhado com a Bacon.");

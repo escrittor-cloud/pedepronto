@@ -97,6 +97,29 @@ export function seedStore() {
     mesas: Array.from({ length: 12 }, (_, i) => ({ numero: i + 1, ocupada: false }))
   };
 }
+export function seedModeloStore() {
+  // Loja Modelo — cópia de treino da Bacon Delivery, para ensinar/testar
+  // sem tocar na loja real (que será cliente). NÃO duplica o cardápio:
+  // o menu é o MENU global compartilhado em js/menu.js (89 itens da Bacon)
+  // e cada loja o recebe via cardapioDaLoja(MENU, loja) em js/tema.js —
+  // por isso a Loja Modelo já nasce com o cardápio completo da Bacon.
+  // Só mudam identidade/cor/login; mesas, garçom, módulos e integrador
+  // são iguais aos da Bacon, para o treino ser fiel ao uso real.
+  return {
+    id: "loja_modelo", slug: "loja_modelo", nome: "Loja Modelo",
+    usuarioLogin: "loja_modelo", senhaLogin: "123456", // SENHA DE TESTE — troque no Admin Master antes de loja real (ver README-DEPLOY.md)
+    corTema: "#2563eb", logo: "assets/logo.svg",
+    ifoodMerchantId: "", appTipoCobranca: "percent_pedido", appValorCobranca: 0.10,
+    appDiaVencimento: 10, appSaldoAcumulado: 0, permiteCadastroMotoboy: true,
+    modeloFrete: "por_km", taxaBase: 5, valorKm: 1.5, faixas: [],
+    tipoRepasse: "integral", valorRepasse: 7,
+    vaptvuptLojaId: "", modoIntegrador: "nova aba", // "nova aba" (padrão) ou "interno" — escolha do Admin Master, por loja
+    exigeAprovacaoCaixa: true,
+    modulos: { caixa: true, garcom: true, cardapio: true, integrador: true, entregador: true },
+    garcons: [{ id: "g1", nome: "Garçom 1", comissaoPct: 10 }],
+    mesas: Array.from({ length: 12 }, (_, i) => ({ numero: i + 1, ocupada: false }))
+  };
+}
 export function novoPedido({ origem = "balcao", lojaId = "bacondelivery", itens = [], cliente = "", clienteTelefone = "", endereco = "", mesa = null, garcomId = null, distanciaKm = 0, taxa = 0 } = {}) {
   const valorPedido = itens.reduce((s, it) => s + Number(it.preco || 0) * Number(it.qtd || 1), 0);
   return {
