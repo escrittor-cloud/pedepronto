@@ -340,7 +340,7 @@ export function seedModeloStore() {
   return {
     id: "loja_modelo", slug: "loja_modelo", nome: "Loja Modelo",
     usuarioLogin: "loja_modelo", senhaLogin: "123456", // SENHA DE TESTE — troque no Admin Master antes de loja real (ver README-DEPLOY.md)
-    corTema: "#2563eb", logo: "assets/logo.svg", icone: "assets/logo.svg", // ícone da loja/app — editável no Admin Master e no Admin da Loja
+    corTema: "#2563eb", logo: "assets/pedepronto-icon.webp", icone: "assets/pedepronto-icon.webp", // ícone da loja/app — editável no Admin Master e no Admin da Loja
     ifoodMerchantId: "", appTipoCobranca: "percent_pedido", appValorCobranca: 0.10,
     appDiaVencimento: 10, appSaldoAcumulado: 0, permiteCadastroMotoboy: true,
     modeloFrete: "por_km", taxaBase: 5, valorKm: 1.5, faixas: [],

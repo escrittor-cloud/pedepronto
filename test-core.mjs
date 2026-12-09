@@ -79,7 +79,7 @@ assert.equal(sanitizarSlug("loja_modelo ", ""), "loja_modelo");
 assert.equal(sanitizarSlug("Loja   Modelo!"), "loja-modelo", "caracteres inválidos saem");
 assert.equal(sanitizarSlug(""), "", "slug vazio continua vazio (validação do formulário pega)");
 assert.equal(resolverIconeLoja(seedStore()), "assets/burguer.svg", "ícone da Bacon é o logo dela");
-assert.equal(resolverIconeLoja(seedModeloStore()), "assets/logo.svg", "ícone da Loja Modelo");
+assert.equal(resolverIconeLoja(seedModeloStore()), "assets/pedepronto-icon.webp", "ícone da Loja Modelo é o ícone geral do PedePronto");
 assert.equal(resolverIconeLoja({ icone: "https://exemplo.com/icone.png" }), "https://exemplo.com/icone.png", "ícone por URL");
 assert.equal(resolverIconeLoja({}), "assets/pedepronto-icon.webp", "sem ícone usa o ícone geral do PedePronto");
 const garcons = [{ id: "g1", nome: "Carlos", comissaoPct: 10 }, { id: "g2", nome: "Ana", comissaoPct: 5 }];

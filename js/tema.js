@@ -146,7 +146,9 @@ export function resolverImagemProduto(p) {
 export const ICONE_PEDEPRONTO = "assets/pedepronto-icon.webp";
 export function resolverIconeLoja(loja) {
   const ic = String((loja && (loja.icone || loja.logo)) || "").trim();
-  if (!ic) return ICONE_PEDEPRONTO;
+  // "assets/logo.svg" era o logo genérico antigo (BACON DELIVERY) que a
+  // Loja Modelo herdou — trata como sem ícone, para usar o ícone geral.
+  if (!ic || ic === "assets/logo.svg") return ICONE_PEDEPRONTO;
   return resolverImagemProduto({ imagem: ic });
 }
 
