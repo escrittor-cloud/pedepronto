@@ -43,7 +43,7 @@ input,textarea{width:100%;padding:10px;margin:6px 0;border:1px solid #ccc;border
 import { MENU, BRL, CATEGORIAS } from "./js/menu.js";
 import { loadDemo, saveDemo, demoLoja } from "./js/demo.js";
 import { novoPedido, calcFrete, calcRepasse, calcComissaoApp, filtrarMenu } from "./js/core.js";
-import { aplicarTema, cardapioDaLoja, resolverImagemProduto, resolverIconeLoja } from "./js/tema.js";
+import { aplicarTema, cardapioDaLoja, categoriasDoCardapio, resolverImagemProduto, resolverIconeLoja } from "./js/tema.js";
 import { firebaseConfig, isFirebaseConfigured } from "./firebase-config.js";
 const params = new URLSearchParams(location.search);
 const loja = demoLoja(params.get("loja") || "bacondelivery");
@@ -61,7 +61,7 @@ window.renderMenuCardapio = () => {
   const info = document.getElementById("buscaInfoCardapio");
   if (info) info.textContent = q.trim() ? `${lista.length} item(ns) para "${q.trim()}"` : `${lista.length} itens no cardápio`;
   if (!lista.length) { menuEl.innerHTML = "<p>Nenhum item encontrado. Tente outro nome, categoria ou código.</p>"; return; }
-  for (const cat of CATEGORIAS) {
+  for (const cat of categoriasDoCardapio(lista)) {
     const itens = lista.filter(x => x.cat === cat);
     if (!itens.length) continue;
     const h = document.createElement("h2"); h.className = "cat"; h.textContent = `${cat} (${itens.length})`; menuEl.appendChild(h);

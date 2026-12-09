@@ -65,6 +65,124 @@ export function parseOrderText(texto, menu = []) {
   }
   return out;
 }
+// --- Importação de cardápio por CSV (iFood / WhatsDelivery / outra) --------
+// Formato: nome;categoria;preco;descricao;imagem (imagem opcional, URL ou
+// arquivo em assets/). Aceita delimitador ";" ou "," e preço com vírgula
+// (25,90) ou ponto (25.90). Cabeçalho em português ou inglês (nome/name,
+// categoria/category, preco/price/valor, descricao/description,
+// imagem/image/foto) — ou sem cabeçalho, na ordem acima.
+// O CSV só vira itens da loja (produtosExtras): o MENU global da Bacon
+// nunca é alterado. Linhas inválidas são puladas e listadas em `erros`;
+// nomes duplicados mantêm o primeiro e contam em `duplicados`.
+function _csvLinha(linha, delim) {
+  const out = []; let cur = "", emAspas = false;
+  for (let i = 0; i < linha.length; i++) {
+    const c = linha[i];
+    if (c === '"') {
+      if (emAspas && linha[i + 1] === '"') { cur += '"'; i++; }
+      else emAspas = !emAspas;
+    } else if (c === delim && !emAspas) { out.push(cur); cur = ""; }
+    else cur += c;
+  }
+  out.push(cur);
+  return out.map(s => s.trim());
+}
+function _csvNormalizar(s) {
+  return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+function _csvPreco(v, delim) {
+  let s = String(v ?? "").trim().replace(/R\$\s*/i, "").replace(/\s/g, "");
+  if (!s) return NaN;
+  if (s.includes(",")) {
+    // "1.234,56" (ponto = milhar) ou "25,90" (vírgula = decimal).
+    s = s.replace(/\./g, "").replace(",", ".");
+  } else if (delim === ";" && (s.match(/\./g) || []).length > 1) {
+    // "1.234.567" sem vírgula: pontos são milhares.
+    s = s.replace(/\./g, "");
+  }
+  // Um único ponto sem vírgula ("25.90") é decimal e fica como está.
+  const n = Number(s);
+  return Number.isFinite(n) ? Number(n.toFixed(2)) : NaN;
+}
+function _csvSlug(nome) {
+  return _csvNormalizar(nome).replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "item";
+}
+const _CSV_CABECALHO = { nome: "nome", name: "nome", item: "nome", produto: "nome", categoria: "categoria", category: "categoria", preco: "preco", price: "preco", valor: "preco", descricao: "descricao", description: "descricao", imagem: "imagem", image: "imagem", foto: "imagem" };
+export function parseMenuCSV(texto) {
+  const linhas = String(texto || "").split(/\r?\n/).map((s, i) => ({ n: i + 1, s: s.trim() })).filter(l => l.s);
+  const out = { itens: [], erros: [], duplicados: 0, totalLinhas: 0 };
+  if (!linhas.length) { out.erros.push("Arquivo vazio."); return out; }
+  const primeira = linhas[0].s;
+  const nPontoVirgula = (primeira.match(/;/g) || []).length;
+  const nVirgula = (primeira.match(/,/g) || []).length;
+  const delim = nPontoVirgula >= nVirgula ? ";" : ",";
+  const cab = _csvLinha(primeira, delim).map(_csvNormalizar).map(c => _CSV_CABECALHO[c] || "");
+  const temCabecalho = cab.includes("nome") && cab.includes("preco");
+  const idx = temCabecalho
+    ? { nome: cab.indexOf("nome"), categoria: cab.indexOf("categoria"), preco: cab.indexOf("preco"), descricao: cab.indexOf("descricao"), imagem: cab.indexOf("imagem") }
+    : { nome: 0, categoria: 1, preco: 2, descricao: 3, imagem: 4 };
+  const dados = temCabecalho ? linhas.slice(1) : linhas;
+  out.totalLinhas = dados.length;
+  const vistos = new Set(); const ids = new Set();
+  for (const { n, s } of dados) {
+    const c = _csvLinha(s, delim);
+    const nome = (c[idx.nome] || "").trim();
+    if (!nome) { out.erros.push(`Linha ${n}: sem nome do item.`); continue; }
+    const preco = _csvPreco(idx.preco >= 0 ? c[idx.preco] : "", delim);
+    if (!Number.isFinite(preco) || preco <= 0) { out.erros.push(`Linha ${n} (${nome}): preço inválido ("${idx.preco >= 0 ? (c[idx.preco] || "") : ""}").`); continue; }
+    const chave = _csvNormalizar(nome);
+    if (vistos.has(chave)) { out.duplicados++; out.erros.push(`Linha ${n} (${nome}): duplicado — mantido o primeiro.`); continue; }
+    vistos.add(chave);
+    let id = "csv-" + _csvSlug(nome); let suf = 2;
+    while (ids.has(id)) { id = "csv-" + _csvSlug(nome) + "-" + (suf++); }
+    ids.add(id);
+    out.itens.push({
+      id,
+      cat: (idx.categoria >= 0 ? (c[idx.categoria] || "") : "").trim() || "Geral",
+      nome,
+      desc: (idx.descricao >= 0 ? (c[idx.descricao] || "") : "").trim(),
+      preco,
+      imagem: (idx.imagem >= 0 ? (c[idx.imagem] || "") : "").trim()
+    });
+  }
+  return out;
+}
+export function contarPorCategoria(itens) {
+  const out = {};
+  for (const it of (itens || [])) { const c = (it && it.cat) || "Geral"; out[c] = (out[c] || 0) + 1; }
+  return out;
+}
+// Aplica os itens importados numa loja (função pura, sem DOM).
+// - "adicionar": soma aos produtosExtras, sem duplicar nomes que a loja
+//   já tem (no cardápio base ou nos extras). Não muda usarApenasImportado.
+// - "substituir": produtosExtras vira só os itens importados e a loja passa
+//   a usar SÓ eles (usarApenasImportado = true) — o cardápio base some do
+//   PDV e do cardápio público dessa loja até reverter (ver
+//   restaurarCardapioBase). O MENU global nunca é tocado.
+// menuBase é o cardápio base da loja (ex.: MENU) — só para dedup em "adicionar".
+export function aplicarImportacaoCardapio(loja, itens, modo = "adicionar", menuBase = []) {
+  const novos = Array.isArray(itens) ? itens : [];
+  if (modo === "substituir") {
+    return { loja: { ...loja, produtosExtras: novos, usarApenasImportado: true }, adicionados: novos.length, ignorados: [] };
+  }
+  const existentes = new Set([
+    ...(Array.isArray(menuBase) ? menuBase : []).map(p => _csvNormalizar(p.nome)),
+    ...(Array.isArray(loja && loja.produtosExtras) ? loja.produtosExtras : []).map(p => _csvNormalizar(p.nome))
+  ]);
+  const aceitos = []; const ignorados = [];
+  for (const it of novos) {
+    if (existentes.has(_csvNormalizar(it.nome))) { ignorados.push(it.nome); continue; }
+    existentes.add(_csvNormalizar(it.nome)); aceitos.push(it);
+  }
+  return {
+    loja: { ...loja, produtosExtras: [...(Array.isArray(loja && loja.produtosExtras) ? loja.produtosExtras : []), ...aceitos] },
+    adicionados: aceitos.length, ignorados
+  };
+}
+// Desfaz uma importação com "substituir": volta ao cardápio base da loja.
+export function restaurarCardapioBase(loja) {
+  return { ...loja, produtosExtras: [], usarApenasImportado: false };
+}
 // Links do VaptVupt — modo por loja (Admin Master / Admin da Loja).
 // modoIntegrador: "nova aba" (padrão, como o André pediu primeiro) abre o
 // VaptVupt em outra aba; "interno" usa o módulo embutido no PDV (colar o

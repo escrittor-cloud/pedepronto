@@ -1,1 +1,38 @@
-{"$schema":"https://openapi.vercel.sh/vercel.json","cleanUrls":true,"framework":null,"headers":[{"headers":[{"key":"X-Content-Type-Options","value":"nosniff"}],"source":"/(.*)"}],"rewrites":[{"destination":"/api/:path*","source":"/api/:path*"},{"destination":"/index.html?loja=:slug","source":"/loja/:slug"},{"destination":"/cardapio.html?loja=:slug","source":"/cardapio/:slug"},{"destination":"/entregador.html?loja=:slug","source":"/entregador/:slug"},{"destination":"/admin.html","source":"/admin"}]}
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "cleanUrls": true,
+  "framework": null,
+  "headers": [
+    {
+      "headers": [
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        }
+      ],
+      "source": "/(.*)"
+    }
+  ],
+  "rewrites": [
+    {
+      "destination": "/api/:path*",
+      "source": "/api/:path*"
+    },
+    {
+      "destination": "/?loja=:slug",
+      "source": "/loja/:slug"
+    },
+    {
+      "destination": "/cardapio?loja=:slug",
+      "source": "/cardapio/:slug"
+    },
+    {
+      "destination": "/entregador?loja=:slug",
+      "source": "/entregador/:slug"
+    },
+    {
+      "destination": "/admin",
+      "source": "/admin"
+    }
+  ]
+}

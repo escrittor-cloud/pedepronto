@@ -231,6 +231,16 @@ Admin Master? <a href="admin.html">Entrar em /admin.html</a> (Firebase Auth ou P
 <div id="prodImagemAviso" style="font-size:.85rem;color:#92400e"></div>
 <button class="azul" onclick="salvarProduto()">Salvar foto e dados do produto</button>
 <p style="font-size:.85rem">Foto enviada fica salva como data URL (vale para teste). Para loja real, prefira subir a foto em <b>assets/</b> e escrever só o nome do arquivo no campo de imagem — veja o README.</p></div>
+<div class="card"><h3>Importar cardápio por CSV</h3>
+<p style="font-size:.9rem">Importa todo o cardápio de outra plataforma (iFood, WhatsDelivery, Anota Aí ou outra) para esta loja. Formato: <code>nome;categoria;preco;descricao;imagem</code> — preço com vírgula (25,90) ou ponto (25.90); a imagem é opcional (URL ou arquivo em <code>assets/</code>). Baixe o modelo: <a href="assets/modelo-cardapio.csv" download>modelo-cardapio.csv</a></p>
+<label>Arquivo CSV</label><input id="csvLojaArquivo" type="file" accept=".csv,text/csv">
+<label>ou cole o CSV aqui</label><textarea id="csvLojaTexto" rows="4" placeholder="nome;categoria;preco;descricao;imagem"></textarea>
+<button class="azul" onclick="preverCsvLoja()">Ver prévia</button>
+<div id="csvLojaPrevia"></div>
+<label>Como importar</label><select id="csvLojaModo"><option value="adicionar">Adicionar aos itens atuais</option><option value="substituir">Substituir o cardápio (só os itens importados)</option></select>
+<button class="verde" onclick="confirmarCsvLoja()" id="csvLojaConfirmar" style="display:none">Confirmar importação</button>
+<button class="cinza" onclick="limparCsvLoja()" id="csvLojaLimpar" style="display:none">Limpar importação (voltar ao cardápio base)</button>
+<div id="csvLojaMsg"></div></div>
 <p>Cardápio digital público: <a id="linkCardapio" href="cardapio.html" target="_blank">abrir</a><br>
 App do entregador: <a id="linkEntregador" href="entregador.html" target="_blank">abrir</a><br>
 Entregador no VaptVupt (nova aba): <a id="linkEntregadorVapt" href="https://vaptvupt-six.vercel.app/entregador.html" target="_blank" rel="noopener">abrir app do entregador ↗</a> — os entregadores usam o app/APK do VaptVupt.</p></div>
@@ -239,10 +249,10 @@ Entregador no VaptVupt (nova aba): <a id="linkEntregadorVapt" href="https://vapt
 
 <script type="module">
 import { MENU, BRL, CATEGORIAS } from "./js/menu.js";
-import { calcFrete, calcRepasse, calcComissaoApp, calcCaixaEsperado, calcFechamento, parseOrderText, seedStore, novoPedido, linkVaptVupt, linkVaptVuptEntregador, modoIntegrador, descricaoModoIntegrador, sanitizarSlug, editarGarcom, removerGarcom, calcTroco, normalizarFormaPagamento, filtrarMenu, enumerarItens, mostrarTaxas, codigoPrincipalPedido, origemPlataformaLabel, enderecoLoja } from "./js/core.js";
+import { calcFrete, calcRepasse, calcComissaoApp, calcCaixaEsperado, calcFechamento, parseOrderText, parseMenuCSV, aplicarImportacaoCardapio, contarPorCategoria, restaurarCardapioBase, seedStore, novoPedido, linkVaptVupt, linkVaptVuptEntregador, modoIntegrador, descricaoModoIntegrador, sanitizarSlug, editarGarcom, removerGarcom, calcTroco, normalizarFormaPagamento, filtrarMenu, enumerarItens, mostrarTaxas, codigoPrincipalPedido, origemPlataformaLabel, enderecoLoja } from "./js/core.js";
 import { loadDemo, saveDemo } from "./js/demo.js";
 import { firebaseConfig, isFirebaseConfigured } from "./firebase-config.js";
-import { aplicarTema, cardapioDaLoja, gerarTema, normalizarCor, resolverImagemProduto, resolverIconeLoja, validarImagemDataUrl } from "./js/tema.js";
+import { aplicarTema, cardapioDaLoja, categoriasDoCardapio, gerarTema, normalizarCor, resolverImagemProduto, resolverIconeLoja, validarImagemDataUrl } from "./js/tema.js";
 import { getSession, setSession, clearSession, loginLoja, secretsStatus } from "./js/auth.js";
 const FIREBASE = isFirebaseConfigured();
 let fb = null;
@@ -366,6 +376,8 @@ function renderLojaSel() {
   aplicarTema(loja.corTema);
   const lc = document.getElementById("lojaCor"), lh = document.getElementById("lojaCorHex");
   if (lc) { lc.value = normalizarCor(loja.corTema); if (lh) lh.value = lc.value; mostrarAmostra(lc.value, "amostraLoja"); }
+  const csvLimpar = document.getElementById("csvLojaLimpar");
+  if (csvLimpar) csvLimpar.style.display = (loja.usarApenasImportado || (loja.produtosExtras || []).length) ? "inline-block" : "none";
   renderProdutosAdmin();
 }
 window.renderMenu = () => {
@@ -375,7 +387,7 @@ window.renderMenu = () => {
   const info = document.getElementById("buscaInfo");
   if (info) info.textContent = q.trim() ? `${lista.length} item(ns) para "${q.trim()}"` : `${lista.length} itens no cardápio`;
   if (!lista.length) { el.innerHTML = "<p>Nenhum item encontrado. Tente outro nome, categoria ou código.</p>"; return; }
-  for (const cat of CATEGORIAS) {
+  for (const cat of categoriasDoCardapio(lista)) {
     const itens = lista.filter(x => x.cat === cat);
     if (!itens.length) continue;
     const h = document.createElement("h3"); h.className = "cat-titulo"; h.textContent = `${cat} (${itens.length})`; el.appendChild(h);
@@ -557,14 +569,68 @@ document.getElementById("prodImagemArquivo").addEventListener("change", e => {
   r.readAsDataURL(f);
 });
 window.salvarProduto = () => {
-  const id = document.getElementById("prodSel").value; const base = MENU.find(x => x.id === id); if (!base) return alert("Escolha um produto.");
-  const imagem = window._prodImagemDataUrl || document.getElementById("prodImagemUrl").value.trim() || base.imagem;
+  const id = document.getElementById("prodSel").value;
+  const imagem = window._prodImagemDataUrl || document.getElementById("prodImagemUrl").value.trim();
   const v = validarImagemDataUrl(window._prodImagemDataUrl || "");
   if (!v.ok) { document.getElementById("prodImagemAviso").textContent = v.aviso; return; }
-  loja.produtos = loja.produtos || {};
-  loja.produtos[id] = { nome: document.getElementById("prodNome").value.trim() || base.nome, preco: Number(document.getElementById("prodPreco").value || base.preco), desc: document.getElementById("prodDesc").value, imagem };
+  const nome = document.getElementById("prodNome").value.trim();
+  const preco = Number(document.getElementById("prodPreco").value);
+  const desc = document.getElementById("prodDesc").value;
+  const base = MENU.find(x => x.id === id);
+  if (base) {
+    loja.produtos = loja.produtos || {};
+    loja.produtos[id] = { nome: nome || base.nome, preco: preco || base.preco, desc, imagem: imagem || base.imagem };
+  } else {
+    // Item importado por CSV (produtosExtras): edita o extra direto.
+    const extra = (loja.produtosExtras || []).find(x => x.id === id);
+    if (!extra) return alert("Escolha um produto.");
+    extra.nome = nome || extra.nome; extra.preco = preco || extra.preco; extra.desc = desc; if (imagem) extra.imagem = imagem;
+  }
   document.getElementById("prodImagemAviso").textContent = v.aviso || "Foto salva para este produto.";
   salvar(); salvarLojaFirestore(loja); renderProdutosAdmin(); alert("Produto salvo. A foto nova já aparece no PDV e no cardápio público desta loja.");
+};
+// --- Importação de cardápio por CSV (Admin da Loja) ------------------------
+function htmlPreviaCsv(r) {
+  if (!r) return "";
+  const cats = contarPorCategoria(r.itens);
+  const linhas = r.itens.slice(0, 10).map(p => `<div>${p.nome} — ${p.cat} — ${BRL(p.preco)}</div>`).join("");
+  const errs = r.erros.slice(0, 10).map(e => `<div style="color:#fca5a5">${e}</div>`).join("");
+  return `<p><b>Prévia:</b> ${r.itens.length} item(ns) válido(s) em ${r.totalLinhas} linha(s)${r.duplicados ? ` — ${r.duplicados} duplicado(s) ignorado(s)` : ""}.</p>`
+    + `<p>${Object.entries(cats).map(([c, n]) => `${c} (${n})`).join(" • ") || "Nenhuma categoria."}</p>`
+    + linhas + (r.itens.length > 10 ? `<p>…e mais ${r.itens.length - 10} item(ns).</p>` : "")
+    + errs + (r.erros.length > 10 ? `<p>…e mais ${r.erros.length - 10} erro(s).</p>` : "");
+}
+window.preverCsvLoja = () => {
+  const f = document.getElementById("csvLojaArquivo").files && document.getElementById("csvLojaArquivo").files[0];
+  const done = txt => {
+    const r = parseMenuCSV(txt); window._csvImportLoja = r;
+    document.getElementById("csvLojaPrevia").innerHTML = htmlPreviaCsv(r);
+    document.getElementById("csvLojaConfirmar").style.display = r.itens.length ? "inline-block" : "none";
+    document.getElementById("csvLojaMsg").textContent = r.itens.length ? "" : "Nenhum item válido no CSV — confira o formato e as linhas com erro acima.";
+  };
+  if (f) { const rd = new FileReader(); rd.onload = () => done(String(rd.result || "")); rd.readAsText(f); }
+  else done(document.getElementById("csvLojaTexto").value);
+};
+window.confirmarCsvLoja = () => {
+  const r = window._csvImportLoja;
+  if (!r || !r.itens.length) return alert("Faça a prévia de um CSV com itens válidos primeiro.");
+  const modo = document.getElementById("csvLojaModo").value;
+  const res = aplicarImportacaoCardapio(loja, r.itens, modo, MENU);
+  loja.produtosExtras = res.loja.produtosExtras; loja.usarApenasImportado = !!res.loja.usarApenasImportado;
+  const sel = document.getElementById("prodSel"); if (sel) sel.innerHTML = "";
+  salvar(); salvarLojaFirestore(loja); renderProdutosAdmin();
+  document.getElementById("csvLojaMsg").textContent = `Importados ${res.adicionados} item(ns)${res.ignorados.length ? ` — ${res.ignorados.length} já existia(m) e foram ignorados: ${res.ignorados.slice(0, 5).join(", ")}` : ""}${modo === "substituir" ? " — cardápio substituído: agora só os itens importados aparecem." : "."}`;
+  document.getElementById("csvLojaConfirmar").style.display = "none";
+  document.getElementById("csvLojaLimpar").style.display = (loja.usarApenasImportado || (loja.produtosExtras || []).length) ? "inline-block" : "none";
+};
+window.limparCsvLoja = () => {
+  if (!confirm("Voltar ao cardápio base? Os itens importados por CSV serão removidos desta loja.")) return;
+  const rest = restaurarCardapioBase(loja);
+  loja.produtosExtras = rest.produtosExtras; loja.usarApenasImportado = rest.usarApenasImportado;
+  const sel = document.getElementById("prodSel"); if (sel) sel.innerHTML = "";
+  salvar(); salvarLojaFirestore(loja); renderProdutosAdmin();
+  document.getElementById("csvLojaMsg").textContent = "Importação removida — a loja voltou ao cardápio base.";
+  document.getElementById("csvLojaLimpar").style.display = "none";
 };
 // --- PDV Clássico (venda rápida no balcão) ----------------------------------
 let carrinhoClassico = new Map();
@@ -576,7 +642,7 @@ window.renderClassico = () => {
   const info = document.getElementById("classicoInfo");
   if (info) info.textContent = q.trim() ? `${lista.length} item(ns) para "${q.trim()}" — Enter adiciona o primeiro.` : `${lista.length} itens no cardápio`;
   if (!lista.length) { el.innerHTML = "<p>Nenhum item encontrado.</p>"; return; }
-  for (const cat of CATEGORIAS) {
+  for (const cat of categoriasDoCardapio(lista)) {
     const itens = lista.filter(x => x.cat === cat);
     if (!itens.length) continue;
     const h = document.createElement("h3"); h.className = "cat-titulo"; h.textContent = `${cat} (${itens.length})`; el.appendChild(h);

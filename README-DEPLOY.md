@@ -126,6 +126,46 @@ Tudo que o André pediu nos testes da Loja Modelo, entregue neste zip:
      pedido de mesa finalizado só aparecia no fim, clicando em
      Caixa/Loja, sem lugar para receber.
 
+## Importar cardápio por CSV — 09/12/2026 (iFood / WhatsDelivery / outra)
+
+Botão **"Importar cardápio por CSV"** no **Admin Master** (`/admin.html`,
+no cartão de criar loja) e no PDV, aba **Admin da Loja** (cartão
+"Importar cardápio por CSV"). É **importação por arquivo** — não é a API
+do iFood (essa precisaria das credenciais do lojista e não está incluída).
+
+**Formato do CSV** (modelo em `assets/modelo-cardapio.csv`):
+
+```csv
+nome;categoria;preco;descricao;imagem
+Dog Duplo Bacon;Lanches;28,90;Dog com bacon crocante;
+X-Bacon;Lanches;25.90;;assets/burguer.svg
+```
+
+- Colunas: `nome`, `categoria`, `preco`, `descricao`, `imagem`
+  (a imagem é opcional — URL ou arquivo em `assets/`).
+- Delimitador `;` ou `,`; preço com vírgula (`25,90`) ou ponto (`25.90`),
+  com ou sem `R$`; cabeçalho em português ou inglês
+  (`name/category/price/description/image`) — ou sem cabeçalho, na ordem
+  acima. Campos com vírgula dentro vão entre aspas.
+- **Prévia antes de confirmar:** quantidade de itens válidos, contagem
+  por categoria e as linhas com erro (sem nome, preço inválido,
+  duplicado). Duplicados mantêm o primeiro.
+- **Adicionar aos itens atuais:** soma os importados ao cardápio da
+  loja, sem duplicar nomes que já existem.
+- **Substituir o cardápio:** a loja passa a usar **só os itens
+  importados** (`usarApenasImportado = true`) — o cardápio base some do
+  PDV e do cardápio público dessa loja. Dá para reverter com o botão
+  **"Limpar importação (voltar ao cardápio base)"**.
+- Os itens importados vão para `loja.produtosExtras` — o **MENU global
+  da Bacon (89 itens) nunca é alterado**: a Bacon continua intocada e
+  cada loja importada tem seu próprio cardápio. Categorias novas do CSV
+  (ex.: Pizzas) aparecem como grupos no PDV, no PDV Clássico e no
+  cardápio público.
+- No Admin Master a importação também grava no Firestore quando
+  configurado. Para lojas que já estão no ar (ex.: a Loja Modelo
+  `loja-modelo`, criada no PDV), prefira importar no PDV → Admin da
+  Loja, que grava na loja certa.
+
 ## O que vem neste projeto
 
 | Arquivo / pasta | O que é |
@@ -138,13 +178,13 @@ Tudo que o André pediu nos testes da Loja Modelo, entregue neste zip:
 | `entregador.html` | App do entregador: login telefone + PIN, aceitar/recusar, confirmar com código |
 | `js/menu.js` | Cardápio real da Bacon Delivery: **89 itens, 9 categorias, preços do WhatsMenu** — cada produto tem `imagem` (foto) e `img` (fallback) |
 | `js/tema.js` | Cor da loja → tons por módulo + fotos do cardápio (`gerarTema`, `aplicarTema`, `resolverImagemProduto`, `cardapioDaLoja`) |
-| `js/core.js` | Regras puras: frete, repasse, taxa do app, caixa, comissão, leitura de pedido colado, links do VaptVupt e `modoIntegrador` (interno / nova aba) |
+| `js/core.js` | Regras puras: frete, repasse, taxa do app, caixa, comissão, leitura de pedido colado, links do VaptVupt, `modoIntegrador` (interno / nova aba) e importação de cardápio por CSV (`parseMenuCSV`, `aplicarImportacaoCardapio`) |
 | `js/demo.js` | Banco DEMO em `localStorage` (quando o Firebase ainda não está configurado) |
 | `firebase-config.js` | **PLACEHOLDERS apenas** — preencha com os dados do seu projeto Firebase |
 | `api/ifood-polling.js` | Função serverless do iFood (placeholder com TODO) — `GET /api/ifood-polling?loja=ID` |
 | `api/whatsapp-webhook.js` | Função serverless do webhook WhatsApp/Evolution + Gemini (placeholder) |
 | `vercel.json` | Config do Vercel: rotas `/loja/:slug` → PDV (login da loja), `/cardapio/:slug` → cardápio público, `/entregador/:slug` → entregador, `/admin` → Admin Master, `/api/*` → funções |
-| `assets/` | Imagens placeholder locais em SVG (burguer, dog, batata, bebida, combo, espetinho, jantinha, logo) — troque pelas fotos reais dos pratos quando tiver |
+| `assets/` | Imagens placeholder locais em SVG (burguer, dog, batata, bebida, combo, espetinho, jantinha, logo), `pedepronto-icon.webp` (ícone geral do app, padrão das lojas sem ícone próprio) e `modelo-cardapio.csv` (modelo de importação de cardápio) — troque pelas fotos reais dos pratos quando tiver |
 | `package.json` | Scripts de teste (`npm test`) |
 
 ## Fotos do cardápio — como trocar as fotos dos pratos

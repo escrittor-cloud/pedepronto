@@ -49,6 +49,18 @@ a{color:#38bdf8}
 <button class="verde" onclick="criarLoja()">Criar loja</button>
 <div id="msgLoja"></div>
 </div>
+<div class="card"><h2>Importar cardápio por CSV</h2>
+<p style="font-size:.85rem">Importa todo o cardápio de outra plataforma (iFood, WhatsDelivery, Anota Aí ou outra) para uma loja já criada. Formato: <code>nome;categoria;preco;descricao;imagem</code> — preço com vírgula (25,90) ou ponto (25.90); a imagem é opcional. Baixe o modelo: <a href="assets/modelo-cardapio.csv" download>modelo-cardapio.csv</a></p>
+<p style="font-size:.85rem">Use esta importação para lojas criadas aqui no Admin Master. Para lojas que já estão no ar no Firestore (ex.: a Loja Modelo criada no PDV), prefira a importação no PDV → aba <b>Admin da Loja</b>, que grava na loja certa.</p>
+<label>Loja de destino</label><select id="csvLoja"></select>
+<label>Arquivo CSV</label><input id="csvArquivo" type="file" accept=".csv,text/csv">
+<label>ou cole o CSV aqui</label><textarea id="csvTexto" rows="4" placeholder="nome;categoria;preco;descricao;imagem"></textarea>
+<button class="azul" onclick="preverCsvAdmin()">Ver prévia</button>
+<div id="csvPrevia"></div>
+<label>Como importar</label><select id="csvModo"><option value="adicionar">Adicionar aos itens atuais</option><option value="substituir">Substituir o cardápio (só os itens importados)</option></select>
+<button class="verde" onclick="confirmarCsvAdmin()" id="csvConfirmar" style="display:none">Confirmar importação</button>
+<button class="cinza" onclick="limparCsvAdmin()" id="csvLimpar" style="display:none">Limpar importação (voltar ao cardápio base)</button>
+<div id="csvMsg"></div></div>
 <div class="card"><h2>Lojas cadastradas</h2><div id="lojasMaster"></div></div>
 <div class="card"><h2>Integração VaptVupt (por loja)</h2>
 <p>IDs e regras de frete/repasse por loja. <b>Credenciais nunca aparecem aqui.</b></p>
@@ -79,7 +91,8 @@ a{color:#38bdf8}
 </main>
 <script type="module">
 import { loadDemo, saveDemo } from "./js/demo.js";
-import { seedStore, modoIntegrador, descricaoModoIntegrador, sanitizarSlug, enderecoLoja } from "./js/core.js";
+import { seedStore, modoIntegrador, descricaoModoIntegrador, sanitizarSlug, enderecoLoja, parseMenuCSV, aplicarImportacaoCardapio, contarPorCategoria, restaurarCardapioBase } from "./js/core.js";
+import { MENU } from "./js/menu.js";
 import { firebaseConfig, isFirebaseConfigured } from "./firebase-config.js";
 import { aplicarTema, gerarTema, normalizarCor, resolverIconeLoja } from "./js/tema.js";
 import { getSession, setSession, clearSession, loginMaster, masterPinConfigured, secretsStatus } from "./js/auth.js";
@@ -102,6 +115,7 @@ function render() {
   aplicarTema(lojaAtual.corTema);
   document.getElementById("lojasMaster").innerHTML = db.lojas.map(l => { const e = enderecoLoja(location.origin, l.slug); return `<div class="card"><img src="${resolverIconeLoja(l)}" alt="Ícone de ${l.nome}" style="width:42px;height:42px;object-fit:cover;border-radius:10px;background:#fff;vertical-align:middle"> <b>${l.nome}</b><br>Endereço completo da loja:<br>PDV: <a href="${e.pdv}" target="_blank">${e.pdv}</a><br>Cardápio: <a href="${e.cardapio}" target="_blank">${e.cardapio}</a><br>Entregador: <a href="${e.entregador}" target="_blank">${e.entregador}</a><br>Login: ${l.usuarioLogin || "(sem usuário)"}<br><label>Nome da loja</label><input id="edit-nome-${l.id}" value="${String(l.nome).replace(/"/g, "&quot;")}"><label>Usuário de login</label><input id="edit-usuario-${l.id}" value="${String(l.usuarioLogin || "").replace(/"/g, "&quot;")}"><label>Nova senha (deixe em branco para manter a atual)</label><input id="edit-senha-${l.id}" type="password" placeholder="Nova senha — em branco mantém"><label>Ícone da loja (URL ou arquivo em assets/)</label><input id="edit-icone-${l.id}" value="${String(l.icone || l.logo || "").replace(/"/g, "&quot;")}"><br><button class="verde" onclick="editarLojaAdmin('${l.id}')">Salvar nome, usuário, senha e ícone</button><br><label style="display:inline-flex;gap:6px;align-items:center">Cor da loja <input type="color" value="${normalizarCor(l.corTema)}" style="width:44px;height:32px;padding:2px" onchange="trocarCorLojaAdmin('${l.id}',this.value)"> ${normalizarCor(l.corTema)}</label><br><label>Modo do Integrador <select style="width:auto;display:inline-block" onchange="trocarModoIntegradorAdmin('${l.id}',this.value)"><option value="nova aba" ${modoIntegrador(l) === "nova aba" ? "selected" : ""}>Nova aba (padrão)</option><option value="interno" ${modoIntegrador(l) === "interno" ? "selected" : ""}>Interno</option></select></label> — ${descricaoModoIntegrador(l)}<br>Módulos: ${Object.entries(l.modulos || {}).map(([k, v]) => `<label style="display:inline-block;margin-right:10px"><input type="checkbox" style="width:auto" ${v ? "checked" : ""} onchange="toggleModulo('${l.id}','${k}',this.checked)"> ${k}</label>`).join("")}</div>`; }).join("");
   document.getElementById("intLoja").innerHTML = db.lojas.map(l => `<option value="${l.id}">${l.nome}</option>`).join("");
+  document.getElementById("csvLoja").innerHTML = db.lojas.map(l => `<option value="${l.id}">${l.nome} — /loja/${l.slug}</option>`).join("");
   document.getElementById("links").innerHTML = db.lojas.map(l => `<div>🏪 <b>${l.nome}</b><br>PDV (equipe): ${location.origin}/loja/${l.slug}<br>Cardápio (clientes): ${location.origin}/cardapio.html?loja=${l.slug}<br>Entregador: ${location.origin}/entregador.html?loja=${l.slug}<br>VaptVupt (nova aba): https://vaptvupt-six.vercel.app/?loja=${encodeURIComponent(l.vaptvuptLojaId || l.id)}<br>Entregador VaptVupt (nova aba): https://vaptvupt-six.vercel.app/entregador.html?loja=${encodeURIComponent(l.vaptvuptLojaId || l.id)}<br>VaptVupt avulso (venda separada, mesmo link): https://vaptvupt-six.vercel.app/?loja=${encodeURIComponent(l.vaptvuptLojaId || l.id)}</div>`).join("");
   document.getElementById("segredos").innerHTML = secretsStatus().map(s => `<div>${s.nome}: <b>${s.status}</b></div>`).join("");
   carregarIntegracao();
@@ -134,6 +148,62 @@ window.criarLoja = () => {
   document.getElementById("msgLoja").textContent = `Loja criada: ${enderecoLoja(location.origin, slug).pdv} — login da loja: ${usuario} (senha definida por você, não aparece aqui).`;
 };
 window.salvarIntegracao = () => { const l = lojaAtual; if (!l) return; l.modoIntegrador = modoIntegrador({ modoIntegrador: document.getElementById("intModo").value }); l.vaptvuptLojaId = document.getElementById("intVaptId").value; l.ifoodMerchantId = document.getElementById("intIfood").value; l.modeloFrete = document.getElementById("intFrete").value; l.taxaBase = Number(document.getElementById("intTaxaBase").value); l.valorKm = Number(document.getElementById("intValorKm").value); l.tipoRepasse = document.getElementById("intRepasse").value; l.valorRepasse = Number(document.getElementById("intValorRepasse").value); saveDemo(db); render(); alert("Integração salva para a loja selecionada."); };
+// --- Importação de cardápio por CSV (Admin Master) -------------------------
+// Grava a loja no Firestore quando configurado (mesmo padrão do cardápio
+// público: import dinâmico do SDK). Sem Firebase, vale só o DEMO local.
+async function salvarLojaFirestoreAdmin(l) {
+  if (!isFirebaseConfigured()) return;
+  try {
+    const { initializeApp, getApps } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
+    const { getFirestore, doc, setDoc } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
+    const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
+    await setDoc(doc(getFirestore(app), "lojas", l.id), l, { merge: true });
+  } catch (e) { /* DEMO/local segue valendo */ }
+}
+function htmlPreviaCsvAdmin(r) {
+  if (!r) return "";
+  const cats = contarPorCategoria(r.itens);
+  const linhas = r.itens.slice(0, 10).map(p => `<div>${p.nome} — ${p.cat} — ${Number(p.preco).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</div>`).join("");
+  const errs = r.erros.slice(0, 10).map(e => `<div style="color:#fca5a5">${e}</div>`).join("");
+  return `<p><b>Prévia:</b> ${r.itens.length} item(ns) válido(s) em ${r.totalLinhas} linha(s)${r.duplicados ? ` — ${r.duplicados} duplicado(s) ignorado(s)` : ""}.</p>`
+    + `<p>${Object.entries(cats).map(([c, n]) => `${c} (${n})`).join(" • ") || "Nenhuma categoria."}</p>`
+    + linhas + (r.itens.length > 10 ? `<p>…e mais ${r.itens.length - 10} item(ns).</p>` : "")
+    + errs + (r.erros.length > 10 ? `<p>…e mais ${r.erros.length - 10} erro(s).</p>` : "");
+}
+window.preverCsvAdmin = () => {
+  const f = document.getElementById("csvArquivo").files && document.getElementById("csvArquivo").files[0];
+  const done = txt => {
+    const r = parseMenuCSV(txt); window._csvImportAdmin = r;
+    document.getElementById("csvPrevia").innerHTML = htmlPreviaCsvAdmin(r);
+    document.getElementById("csvConfirmar").style.display = r.itens.length ? "inline-block" : "none";
+    document.getElementById("csvMsg").textContent = r.itens.length ? "" : "Nenhum item válido no CSV — confira o formato e as linhas com erro acima.";
+  };
+  if (f) { const rd = new FileReader(); rd.onload = () => done(String(rd.result || "")); rd.readAsText(f); }
+  else done(document.getElementById("csvTexto").value);
+};
+window.confirmarCsvAdmin = async () => {
+  const r = window._csvImportAdmin;
+  if (!r || !r.itens.length) return alert("Faça a prévia de um CSV com itens válidos primeiro.");
+  const l = db.lojas.find(x => x.id === document.getElementById("csvLoja").value) || db.lojas[0];
+  if (!l) return alert("Escolha uma loja de destino.");
+  const modo = document.getElementById("csvModo").value;
+  const res = aplicarImportacaoCardapio(l, r.itens, modo, MENU);
+  l.produtosExtras = res.loja.produtosExtras; l.usarApenasImportado = !!res.loja.usarApenasImportado;
+  saveDemo(db); await salvarLojaFirestoreAdmin(l); render();
+  document.getElementById("csvMsg").textContent = `Importados ${res.adicionados} item(ns) para ${l.nome}${res.ignorados.length ? ` — ${res.ignorados.length} já existia(m) e foram ignorados: ${res.ignorados.slice(0, 5).join(", ")}` : ""}${modo === "substituir" ? " — cardápio substituído: agora só os itens importados aparecem." : "."}`;
+  document.getElementById("csvConfirmar").style.display = "none";
+  document.getElementById("csvLimpar").style.display = (l.usarApenasImportado || (l.produtosExtras || []).length) ? "inline-block" : "none";
+};
+window.limparCsvAdmin = async () => {
+  const l = db.lojas.find(x => x.id === document.getElementById("csvLoja").value) || db.lojas[0];
+  if (!l) return;
+  if (!confirm(`Voltar ${l.nome} ao cardápio base? Os itens importados por CSV serão removidos.`)) return;
+  const rest = restaurarCardapioBase(l);
+  l.produtosExtras = rest.produtosExtras; l.usarApenasImportado = rest.usarApenasImportado;
+  saveDemo(db); await salvarLojaFirestoreAdmin(l); render();
+  document.getElementById("csvMsg").textContent = "Importação removida — a loja voltou ao cardápio base.";
+  document.getElementById("csvLimpar").style.display = "none";
+};
 window.abrirPdv = () => { location.href = `index.html?loja=${lojaAtual.slug || "bacondelivery"}`; };
 window.sair = () => { clearSession(); location.reload(); };
 window.entrarMaster = async () => {

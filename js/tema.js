@@ -139,11 +139,14 @@ export function resolverImagemProduto(p) {
   return "assets/" + img.replace(/^\.\//, "");
 }
 
+// Ícone geral do PedePronto (app): assets/pedepronto-icon.webp — é o
+// ícone padrão de qualquer loja que não tenha ícone próprio.
 // Ícone da loja/app: campo `icone` da loja (editável no Admin Master e no
-// Admin da Loja), com fallback para `logo` e para o logo genérico.
+// Admin da Loja), com fallback para `logo` e para o ícone geral.
+export const ICONE_PEDEPRONTO = "assets/pedepronto-icon.webp";
 export function resolverIconeLoja(loja) {
   const ic = String((loja && (loja.icone || loja.logo)) || "").trim();
-  if (!ic) return "assets/logo.svg";
+  if (!ic) return ICONE_PEDEPRONTO;
   return resolverImagemProduto({ imagem: ic });
 }
 
@@ -151,10 +154,13 @@ export function resolverIconeLoja(loja) {
 // loja.produtos = { [idDoProduto]: { nome?, desc?, preco?, imagem? } }
 // loja.produtosExtras = [ { id, cat, nome, desc, preco, imagem } ]
 // Devolve uma lista nova; o MENU original nunca é alterado.
+// Se loja.usarApenasImportado for true (importação CSV com "substituir"),
+// o cardápio base NÃO entra: só os itens importados (produtosExtras).
 export function cardapioDaLoja(menuBase, loja) {
   const base = Array.isArray(menuBase) ? menuBase : [];
+  const soImportado = Boolean(loja && loja.usarApenasImportado);
   const overrides = (loja && loja.produtos) || {};
-  const merged = base.map(p => {
+  const merged = soImportado ? [] : base.map(p => {
     const ov = overrides[p.id] || {};
     const prod = { ...p, ...ov };
     prod.imagem = resolverImagemProduto(prod);
@@ -168,6 +174,12 @@ export function cardapioDaLoja(menuBase, loja) {
     merged.push(prod);
   }
   return merged;
+}
+// Categorias do cardápio da loja, na ordem em que aparecem — inclui
+// categorias de itens importados por CSV (as de CATEGORIAS, do MENU base,
+// não as teriam). Usado para agrupar PDV, PDV Clássico e cardápio público.
+export function categoriasDoCardapio(menu) {
+  return [...new Set((Array.isArray(menu) ? menu : []).map(p => p.cat || "Geral"))];
 }
 
 // Validação leve para o campo de imagem do formulário de produto.
