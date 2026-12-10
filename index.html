@@ -528,7 +528,7 @@ window.criarLoja = () => {
   const senha = document.getElementById("novaLojaSenha")?.value || "";
   if (!nome || !slug) return alert("Informe nome e slug.");
   if (!usuario || !senha) return alert("Defina o usuário e a senha de login desta loja — sem eles ninguém entra no PDV dela.");
-  const base = seedStore(); base.id = slug; base.slug = slug; base.nome = nome; base.usuarioLogin = usuario; base.senhaLogin = senha; base.corTema = normalizarCor(document.getElementById("novaLojaCor")?.value || "#e11d48"); base.icone = (document.getElementById("novaLojaIcone")?.value || "").trim() || base.logo; db.lojas.push(base); salvar(); salvarLojaFirestore(base); alert(`Loja criada: ${enderecoLoja(location.origin, slug).pdv} — login da loja: ${usuario}`);
+  const base = seedStore(); base.id = slug; base.slug = slug; base.nome = nome; base.usuarioLogin = usuario; base.senhaLogin = senha; base.corTema = normalizarCor(document.getElementById("novaLojaCor")?.value || "#e11d48"); base.icone = (document.getElementById("novaLojaIcone")?.value || "").trim(); base.logo = base.icone; base.usarApenasImportado = true; base.produtosExtras = []; base.produtos = {}; base.garcons = []; db.lojas.push(base); salvar(); salvarLojaFirestore(base); alert(`Loja criada: ${enderecoLoja(location.origin, slug).pdv} — login da loja: ${usuario}. Cardápio vazio: importe o cardápio dela por CSV.`);
 };
 function renderMaster() {
   const el = document.getElementById("segredosStatus");

@@ -77,6 +77,10 @@ assert.notEqual(modelo.corTema, seedStore().corTema, "cores diferentes para não
 assert.equal(MENU.length, 89, "cardápio compartilhado continua com 89 itens (não duplicado)");
 // O menu da Loja Modelo é o mesmo MENU global, via cardapioDaLoja:
 assert.equal(cardapioDaLoja(MENU, modelo).length, 89, "Loja Modelo recebe o cardápio completo da Bacon via cardapioDaLoja");
+// Loja nova: cardápio vazio, só o que importar por CSV (nada da Bacon):
+const lojaNova = seedStore(); lojaNova.usarApenasImportado = true; lojaNova.produtosExtras = []; lojaNova.produtos = {}; lojaNova.garcons = [];
+assert.equal(cardapioDaLoja(MENU, lojaNova).length, 0, "loja nova começa com cardápio vazio");
+assert.equal(cardapioDaLoja(MENU, seedStore()).length, 89, "Bacon continua com o cardápio-base de 89");
 console.log("OK — Loja Modelo: slug loja_modelo, 12 mesas, modo nova aba, cardápio de 89 itens compartilhado com a Bacon.");
 // --- Checklist 08/12/2026: slug com underline, garçom, troco, busca, códigos ---
 assert.equal(sanitizarSlug("loja_modelo"), "loja_modelo", "underline no slug é mantido");

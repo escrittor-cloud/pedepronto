@@ -143,9 +143,9 @@ window.criarLoja = () => {
   const senha = document.getElementById("novaLojaSenha").value;
   if (!nome || !slug || !usuario || !senha) { document.getElementById("msgLoja").textContent = "Preencha nome, slug, usuário e senha da loja."; return; }
   if (db.lojas.some(l => l.slug === slug)) { document.getElementById("msgLoja").textContent = "Já existe uma loja com esse slug."; return; }
-  const base = seedStore(); base.id = slug; base.slug = slug; base.nome = nome; base.usuarioLogin = usuario; base.senhaLogin = senha; base.corTema = normalizarCor(document.getElementById("novaLojaCor")?.value || "#e11d48"); base.icone = (document.getElementById("novaLojaIcone")?.value || "").trim() || base.logo;
+  const base = seedStore(); base.id = slug; base.slug = slug; base.nome = nome; base.usuarioLogin = usuario; base.senhaLogin = senha; base.corTema = normalizarCor(document.getElementById("novaLojaCor")?.value || "#e11d48"); base.icone = (document.getElementById("novaLojaIcone")?.value || "").trim(); base.logo = base.icone; base.usarApenasImportado = true; base.produtosExtras = []; base.produtos = {}; base.garcons = [];
   db.lojas.push(base); saveDemo(db); render();
-  document.getElementById("msgLoja").textContent = `Loja criada: ${enderecoLoja(location.origin, slug).pdv} — login da loja: ${usuario} (senha definida por você, não aparece aqui).`;
+  document.getElementById("msgLoja").textContent = `Loja criada: ${enderecoLoja(location.origin, slug).pdv} — login da loja: ${usuario} (senha definida por você, não aparece aqui). Cardápio vazio: importe o cardápio dela por CSV.`;
 };
 window.salvarIntegracao = () => { const l = lojaAtual; if (!l) return; l.modoIntegrador = modoIntegrador({ modoIntegrador: document.getElementById("intModo").value }); l.vaptvuptLojaId = document.getElementById("intVaptId").value; l.ifoodMerchantId = document.getElementById("intIfood").value; l.modeloFrete = document.getElementById("intFrete").value; l.taxaBase = Number(document.getElementById("intTaxaBase").value); l.valorKm = Number(document.getElementById("intValorKm").value); l.tipoRepasse = document.getElementById("intRepasse").value; l.valorRepasse = Number(document.getElementById("intValorRepasse").value); saveDemo(db); render(); alert("Integração salva para a loja selecionada."); };
 // --- Importação de cardápio por CSV (Admin Master) -------------------------
