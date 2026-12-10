@@ -28,15 +28,17 @@ export function clearSession() {
   sessionStorage.removeItem(SESSION_KEY);
 }
 
-// Login da loja: confere usuarioLogin + senhaLogin da loja (slug da URL ou escolhida).
-// A senha vazia nunca autoriza: a loja precisa ter senha configurada no Admin Master.
+// Login da loja: confere usuarioLogin + senhaLogin da loja.
+// O usuário digitado manda: ele identifica a loja, não o link aberto.
+// (Antes, o slug da URL mandava — digitar o usuário da Bacon no link da
+// Loja Modelo caía na Modelo.) A senha vazia nunca autoriza.
 export function loginLoja(db, { slug, usuario, senha }) {
   const u = String(usuario || "").trim().toLowerCase();
   const s = String(senha || "");
   if (!u || !s) throw new Error("Informe usuário e senha da loja.");
   const lojas = db?.lojas || [];
-  const loja = lojas.find(l => l.slug === slug || l.id === slug) ||
-    lojas.find(l => String(l.usuarioLogin || "").trim().toLowerCase() === u);
+  const loja = lojas.find(l => String(l.usuarioLogin || "").trim().toLowerCase() === u) ||
+    lojas.find(l => l.slug === slug || l.id === slug);
   if (!loja) throw new Error("Loja não encontrada.");
   if (!loja.senhaLogin) throw new Error("Esta loja ainda não tem senha. Peça ao Admin Master para definir a senha da loja.");
   if (String(loja.usuarioLogin || "").trim().toLowerCase() !== u || String(loja.senhaLogin) !== s) {

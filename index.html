@@ -269,6 +269,16 @@ let loja = db.lojas[0];
 let carrinho = new Map();
 let caixaAberto = null;
 let sessao = getSession();
+// A loja da sessão logada manda sobre o link aberto: resolve por id, slug
+// ou nome, e NUNCA cai na primeira loja da lista se não achar — mantém a
+// loja atual. (Antes, a sincronização do Firebase trocava a Bacon pela
+// Loja Modelo quando a Bacon não estava na coleção "lojas".)
+function lojaDaSessao(sessao, lojas, atual) {
+  if (!sessao || sessao.type !== "loja") return atual;
+  return (lojas || []).find(l => l.id === sessao.lojaId) ||
+    (lojas || []).find(l => l.slug === sessao.slug) ||
+    (lojas || []).find(l => l.nome === sessao.nome) || atual;
+}
 // Cardápio da loja atual: MENU base + alterações salvas na loja (nome, preço,
 // descrição e foto por produto). A foto usa `imagem`, com `img` de fallback.
 function menuDaLoja() { return cardapioDaLoja(MENU, loja); }
@@ -300,7 +310,7 @@ function mostrarApp() {
   document.getElementById("btnLoja").style.display = "inline-block";
   // Loja logada fica travada na sua loja; Master pode trocar de loja.
   document.getElementById("selLoja").disabled = sessao.type === "loja";
-  if (sessao.type === "loja") { loja = db.lojas.find(l => l.id === sessao.lojaId) || loja; }
+  if (sessao.type === "loja") { loja = lojaDaSessao(sessao, db.lojas, loja); }
   iniciarFirebase(); renderAll();
 }
 function mostrarLogin() {
@@ -323,7 +333,7 @@ let _fbIniciado = false;
 function iniciarFirebase() {
   if (!FIREBASE || _fbIniciado) return; _fbIniciado = true;
   fb.onSnapshot(fb.collection(fb.db, "pedidos"), snap => { db.pedidos = snap.docs.map(d => ({ id: d.id, ...d.data() })); renderPedidos(); renderCaixa(); });
-  fb.onSnapshot(fb.collection(fb.db, "lojas"), snap => { if (snap.docs.length) { db.lojas = snap.docs.map(d => ({ id: d.id, ...d.data() })); loja = db.lojas.find(l => l.id === loja.id) || db.lojas[0]; renderLojaSel(); renderMaster(); } });
+  fb.onSnapshot(fb.collection(fb.db, "lojas"), snap => { if (snap.docs.length) { const doBanco = snap.docs.map(d => ({ id: d.id, ...d.data() })); const demo = loadDemo().lojas || []; const faltando = demo.filter(dl => !doBanco.some(b => b.id === dl.id || b.slug === dl.slug)); db.lojas = [...doBanco, ...faltando]; loja = lojaDaSessao(sessao, db.lojas, loja) || db.lojas.find(l => l.id === loja.id) || loja; renderLojaSel(); renderMaster(); } });
 }
 // Persistir alterações de loja no Firestore quando configurado (melhor esforço).
 async function salvarLojaFirestore(l) {
@@ -708,7 +718,7 @@ function renderAll() { renderLojaSel(); renderMenu(); renderCarrinho(); renderPe
 // cozinha, Admin Master e Admin da Loja ficam escondidos). A sincronização
 // do Firebase só inicia depois do login (iniciarFirebase()).
 if (sessao) {
-  if (sessao.type === "loja") loja = db.lojas.find(l => l.id === sessao.lojaId) || db.lojas[0];
+  if (sessao.type === "loja") loja = lojaDaSessao(sessao, db.lojas, loja);
   else if (paramsLoja) loja = db.lojas.find(l => l.slug === paramsLoja) || db.lojas[0];
   mostrarApp();
 } else {

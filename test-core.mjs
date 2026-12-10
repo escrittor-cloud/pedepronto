@@ -1,7 +1,15 @@
 import { calcFrete, calcRepasse, calcComissaoApp, calcCaixaEsperado, calcFechamento, parseOrderText, parseMenuCSV, aplicarImportacaoCardapio, contarPorCategoria, restaurarCardapioBase, seedStore, seedModeloStore, novoPedido, linkVaptVupt, linkVaptVuptEntregador, modoIntegrador, descricaoModoIntegrador, sanitizarSlug, editarGarcom, removerGarcom, calcTroco, normalizarFormaPagamento, filtrarMenu, enumerarItens, mostrarTaxas, codigoPrincipalPedido, enderecoLoja } from "./js/core.js";
 import { MENU } from "./js/menu.js";
 import { gerarTema, normalizarCor, clarear, corTextoSobre, resolverImagemProduto, resolverIconeLoja, cardapioDaLoja, categoriasDoCardapio, validarImagemDataUrl, COR_PADRAO } from "./js/tema.js";
+import { loginLoja } from "./js/auth.js";
 import assert from "node:assert";
+// --- Login: o usuário digitado identifica a loja, não o link aberto ---
+const _dbLogin = { lojas: [seedStore(), seedModeloStore()] };
+_dbLogin.lojas[0].usuarioLogin = "bacondelivery"; _dbLogin.lojas[0].senhaLogin = "123456";
+_dbLogin.lojas[1].usuarioLogin = "loja_modelo"; _dbLogin.lojas[1].senhaLogin = "modelo123";
+assert.equal(loginLoja(_dbLogin, { slug: "loja_modelo", usuario: "bacondelivery", senha: "123456" }).nome, "Bacon Delivery", "usuário da Bacon no link da Modelo entra na Bacon");
+assert.equal(loginLoja(_dbLogin, { slug: "bacondelivery", usuario: "loja_modelo", senha: "modelo123" }).nome, "Loja Modelo", "usuário da Modelo no link da Bacon entra na Modelo");
+assert.throws(() => loginLoja(_dbLogin, { slug: "loja_modelo", usuario: "bacondelivery", senha: "errada" }), /inválidos/);
 assert.equal(MENU.length, 89, "cardápio deve ter 89 itens");
 assert.equal(calcFrete({ distanciaKm: 4 }), 11);
 assert.equal(calcRepasse(11, { tipoRepasse: "fixo", valorRepasse: 7 }), 7);
