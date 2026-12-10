@@ -42,6 +42,11 @@ table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #eee;pad
 .pdv-layout{display:grid;grid-template-columns:1fr 360px;gap:12px;align-items:start}
 @media(max-width:900px){.pdv-layout{grid-template-columns:1fr}}
 .carrinho-fixo{position:static;max-height:none;overflow:visible}
+/* Coluna da direita (carrinho + pedido atual) fixa logo abaixo da barra
+   de menu (nav sticky): o cardápio rola à esquerda e o carrinho fica
+   sempre visível, rolando por dentro só se for maior que a tela. */
+.coluna-carrinho{position:sticky;top:64px;max-height:calc(100vh - 76px);overflow-y:auto;align-self:start}
+@media(max-width:900px){.coluna-carrinho{position:static;max-height:none;overflow:visible}}
 .cat-titulo{font-size:1.05rem;margin:18px 0 8px;color:var(--cor-loja);border-bottom:2px solid var(--cor-modulo-2);padding-bottom:4px}
 .letra{display:inline-block;min-width:20px;font-weight:bold;color:var(--cor-loja)}
 .tecla{width:58px;height:48px;font-size:1.2rem;margin:3px}
@@ -95,7 +100,7 @@ table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #eee;pad
 </div>
 <div class="pdv-layout">
 <div class="card"><label>Buscar no cardápio</label><input id="busca" placeholder="Ex.: bacon, dog, batata, porções..." oninput="renderMenu()"><p id="buscaInfo" style="font-size:.85rem;color:#555"></p><div id="menu"></div></div>
-<div>
+<div class="coluna-carrinho">
 <div class="card carrinho-fixo"><h2>Carrinho</h2><div id="carrinho"></div><p id="total"></p>
 <button class="rosa" onclick="criarPedido()">Enviar pedido</button>
 <button class="cinza" onclick="imprimir('carrinho')">Imprimir comanda (caixa)</button></div>
