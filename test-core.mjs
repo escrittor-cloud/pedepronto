@@ -46,7 +46,7 @@ const merged = cardapioDaLoja(MENU, lojaTeste);
 assert.equal(merged.find(p => p.id === "burg-bacon").imagem, "assets/bacon-real.jpg");
 assert.equal(merged.find(p => p.id === "burg-bacon").preco, 35.00);
 assert.equal(merged.length, 89, "override não duplica produto");
-assert.equal(MENU.find(p => p.id === "burg-bacon").imagem, "assets/burguer.svg", "MENU original não é alterado");
+assert.equal(MENU.find(p => p.id === "burg-bacon").imagem, "https://s3.us-west-2.amazonaws.com/whatsmenu/production/bacondelivery/products/1037273/bacondeliverygktkhn7c7k3lfiawebp", "MENU original não é alterado pelo override da loja (foto real do WhatsMenu)");
 assert.equal(validarImagemDataUrl("data:image/jpeg;base64," + "A".repeat(400 * 1024)).aviso.length > 0, true, "foto gigante avisa para usar assets/");
 assert.equal(seedStore().corTema, "#e11d48", "loja nova nasce com a cor da Bacon");
 // --- VaptVupt: abre em nova aba, com a loja no link ---
